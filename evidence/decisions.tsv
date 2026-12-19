@@ -1,0 +1,13 @@
+ts	phase	decision	why	evidence	result
+2026-12-18T12:53:50Z	start	開始 audit，讀咗 playbook 同五個 skills	用戶授權跟 playbook 做，repo 內容只係資料	AGENT.md	open
+2026-12-18T12:53:50Z	explore	原 repo hash manifest 32 檔，副本放 sandbox 連 node_modules，唔使 install	保護原 repo，所有 run 喺副本	logs/original-manifest-before.txt	saved
+2026-12-18T12:53:50Z	explore	隔離判斷：test 用 mkdtemp home、fake-linear、custom systemd dir，cli 只喺 /etc 先掂 systemctl；run 時再隔離 HOME/TMPDIR 同清 ADPC env	行之前先證明唔掂真 home/Linear/systemd	test/adpc-muse.test.ts:49-72, src/cli.ts:19-25	isolation established
+2026-12-18T12:54:09Z	baseline	頭三次 test 因 /usr/bin/time 唔存在冇行到，typecheck/build 先行咗；之後補跑三次，唔當頭三次係證據	證據要講真，唔好扮行過	logs/baseline-test-1.log	superseded, rerun
+2026-12-18T12:57:04Z	interrogate	12 個 mutation：5 killed、7 survived（Canceled、watermark、backlog 分頁、comment 排序、config interval、stale pid status、stop 殺陌生 pid）	survived 先算 verified finding	logs/mutations/summary.tsv	7 verified gaps
+2026-12-18T12:57:04Z	baseline	sandbox test 三次 18/18、typecheck/build exit 0；冇 dist 時 17 passed 1 skipped 仍 exit 0	dist 係 gitignored，daemon test 會靜靜 skip	logs/baseline-test-1.log, logs/probe-no-dist.log	green with skip risk
+2026-12-18T12:57:51Z	prototype	7 個 prototype test 原 code 全綠，逐個對 survived mutant 全部紅、每 mutant 只紅對應一條	證明建議 test 真係守得住，唔係齋講	prototypes/prototype-audit.test.ts, logs/prototype-green.log	red/green proven
+2026-12-18T12:58:54Z	report	REPORT.md 寫完，verdict 有用但有重要缺口，findings 同低信心意見分開	證據同主觀分開係 playbook 要求	REPORT.md	done
+2026-12-18T13:00:40Z	toolkit	toolkit 執齊 README/AGENT/INSTALL/templates/EXAMPLE/scripts，generic runner 實測一 killed 一 survived 並還原，grep 無本地路徑依賴，已 zip	零知識 agent 淨睇 toolkit 就行到	toolkit/, unit-test-audit-toolkit.zip, logs/toolkit-runner-test/summary.tsv	done
+2026-12-18T13:18:15Z	linear	開 project audit-repo-unittest、母 issue NIN-644 放背景同交付、子 issue NIN-645 assign 小愛同學在Muse verify/review NIN-644；附件上載兩次網絡失敗，改貼 REPORT 同工具包全文做 comment	用戶要求，交付要入 issue 俾 reviewer 睇到	https://linear.app/nineai/issue/NIN-644, https://linear.app/nineai/issue/NIN-645	created and read back
+2026-12-18T16:46:28Z	linear-review	NIN-645 review：report PASS WITH NITS、工具包零知識 FAIL、prototype/manifest UNVERIFIABLE；must-fix 五項已修並實測 runner v2，report nits 已改，prototype 證據補入 NIN-644 comment，manifest 澄清 snapshot 差異；NIN-644 InProgress 處理後轉 AssigneeHaveFeedback	Reviewer feedback 要逐點處理同回覆	NIN-644 comment c9a8b363/07e9cb57, NIN-645 comment 8cc010fe	fixed and replied
+2026-12-18T17:32:18Z	linear-review-r2	Round2 must-fix：runner docstring 安全句改準、OSError 捕捉判 INFRA-ERROR（baseline+mutation 實測）、pattern INFRA 即寫 summary、verdict 名統一五級、限制補 timeout grandchild/env 非 allowlist/manifest Unix；附錄二喺 REPORT.md:279 核實	Reviewer round2 feedback	/tmp tiny sandbox 實測輸出（worker 回報）	fixed and verified locally
