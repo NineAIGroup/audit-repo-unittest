@@ -95,8 +95,8 @@ Work in an experiment folder outside the repo, for example
 
        cd <original>
        find . -type f -not -path './.git/*' -not -path './node_modules/*' \
-         -not -path './dist/*' | sort | xargs sha256sum > ../audit-work/logs/original-manifest-before.txt
-       wc -l ../audit-work/logs/original-manifest-before.txt
+         -not -path './dist/*' | sort | xargs sha256sum > ../audit-work/evidence/original-manifest-before.txt
+       wc -l ../audit-work/evidence/original-manifest-before.txt
 
    If the repo has other large or generated folders, add exclusions and
    write them down. These are Unix tools (`find`, `sha256sum`); on

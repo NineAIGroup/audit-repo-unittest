@@ -1,6 +1,6 @@
 # adpc-muse unit test audit 報告
 
-日期：2026-12-18。對象：`~/workspace/adpc-muse` 副本。方法：pstack（interrogate、tdd、show-me-your-work、unslop）加 OpenSpec lifecycle（verified_change_flow），跟 `AGENT.md` playbook 做。
+日期：2026-12-18。對象：`<project-copy>` 副本。方法：pstack（interrogate、tdd、show-me-your-work、unslop）加 OpenSpec lifecycle（verified_change_flow），跟 `AGENT.md` playbook 做。
 
 ## Verdict
 
@@ -16,7 +16,7 @@
 
 ## 邊界同隔離
 
-- 原 repo 冇改。開工前同完工後各做一次 hash manifest，32 個檔（排除 `.git`、`node_modules`、`dist`），`diff` 無分別。證據：`logs/original-manifest-before.txt`、`logs/original-manifest-after.txt`。
+- 原 repo 冇改。開工前同完工後各做一次 hash manifest，32 個檔（排除 `.git`、`node_modules`、`dist`），`diff` 無分別。證據：`evidence/original-manifest-before.txt`、`evidence/original-manifest-after.txt`。
 - 所有 run 喺 `sandbox/` 副本。冇 commit、push、PR、GitHub／Linear 寫入，冇掂真 watcher、`~/.adpc-muse`、systemd、hooks。
 - 行之前查咗隔離。Test 用 `mkdtempSync` 開臨時 home（`test/adpc-muse.test.ts:68`），config 指向 fake-linear fixture（`:49-64`），systemd 目錄指向臨時 home。CLI 只喺 `systemdSystemDir` 等於 `/etc/systemd/system` 先叫 systemctl（`src/cli.ts:19-25`）。Run 時再將 `HOME`、`TMPDIR`、`ADPC_MUSE_HOME` 指去實驗資料夾，清走 `ADPC_MUSE_*` 同 `FAKE_LINEAR_*` 環境變數。
 - Coverage 冇數字。工具鏈冇裝 coverage provider，`package.json` 冇 coverage script。按 playbook 唔為咗百分比裝新 package。判斷靠行為盤點加 mutation。
@@ -32,7 +32,7 @@
 | `npm run build` | exit 0 |
 | 拎走 `dist/` 再 `npm test` | 17 passed、1 skipped，exit 0 |
 
-最後一行係 finding。Daemon cycle test 用 `describe.skipIf(!existsSync(distBin))`（`test/adpc-muse.test.ts:285-286`），而 `dist/` 喺 `.gitignore`。新 clone 未 build 就跑 test，唯一一條真 daemon start／status／stop test 會靜靜 skip，結果仍然綠。證據：`logs/probe-no-dist.log`。
+最後一行係 finding。Daemon cycle test 用 `describe.skipIf(!existsSync(distBin))`（`test/adpc-muse.test.ts:285-286`），而 `dist/` 喺 `.gitignore`。新 clone 未 build 就跑 test，唯一一條真 daemon start／status／stop test 會靜靜 skip，結果仍然綠。證據：`evidence/probe-no-dist.log`。
 
 仲有一點要分清楚。Daemon test 行嘅係 `dist/bin/adpc-muse.js`，唔係 `src/`。改咗 src 唔 build，呢條 test 驗嘅係舊 build。其他 17 條經 Vitest 直接 import src。
 
@@ -134,7 +134,7 @@ Prototype P5 set 60 再 assert config 同 status。原 code 綠，M09 紅。
 
 ### F7. Daemon test 會靜靜 skip，綠色唔代表驗過
 
-證據：拎走 `dist/` 跑 `npm test`，17 passed、1 skipped、exit 0（`logs/probe-no-dist.log`）。`dist/` 喺 `.gitignore`，新 clone 預設冇。CI 或者新 VM 如果先 test 後 build，唯一真 daemon 驗證就冇做過，冇人會知。
+證據：拎走 `dist/` 跑 `npm test`，17 passed、1 skipped、exit 0（`evidence/probe-no-dist.log`）。`dist/` 喺 `.gitignore`，新 clone 預設冇。CI 或者新 VM 如果先 test 後 build，唯一真 daemon 驗證就冇做過，冇人會知。
 
 壞咗會點：watcher start／stop 改壞咗，test 照綠，直到真機先發現。
 
@@ -148,7 +148,7 @@ Prototype P5 set 60 再 assert config 同 status。原 code 綠，M09 紅。
 
 ## Mutation 結果
 
-逐個改 sandbox 副本、跑全 suite、還原。還原後 `diff -r` 同 pristine 一致。Log 喺 `logs/mutations/`。
+逐個改 sandbox 副本、跑全 suite、還原。還原後 `diff -r` 同 pristine 一致。摘要喺 `evidence/mutations-summary.tsv`（逐個 mutation 全 log 未附）。
 
 | ID | 改壞咩 | 結果 | 邊條 test 捉到 |
 |---|---|---|---|
@@ -188,7 +188,7 @@ M12 要講清楚捉到嘅方式。斷言係 byte 對 byte 比較 config 檔案�
 
 ## 建議
 
-按風險排。P0 係高後果行為未被 test 守住、改壞咗冇 test 捉到嘅（唔係已證明現行 code 出事）。Daemon 靜靜 skip 嚴格計係驗證流程可假綠，偏 P1；放 P0 係因為佢令其他驗證結果都唔可信，讀者可自行降級。Prototype 已經寫好喺 `prototypes/prototype-audit.test.ts`，原 code 7 條全綠，逐個 mutant 只紅對應嗰條。Log：`logs/prototype-green.log`、`logs/prototype-red-M*.log`。呢啲係 sandbox prototype，冇交去 project。
+按風險排。P0 係高後果行為未被 test 守住、改壞咗冇 test 捉到嘅（唔係已證明現行 code 出事）。Daemon 靜靜 skip 嚴格計係驗證流程可假綠，偏 P1；放 P0 係因為佢令其他驗證結果都唔可信，讀者可自行降級。Prototype 已經寫好喺 `prototypes/prototype-audit.test.ts`，原 code 7 條全綠，逐個 mutant 只紅對應嗰條。Log：`evidence/prototype-green.log`、`evidence/prototype-red-summary.txt`。呢啲係 sandbox prototype，冇交去 project。
 
 ### P0
 
@@ -264,24 +264,24 @@ M12 要講清楚捉到嘅方式。斷言係 byte 對 byte 比較 config 檔案�
 ## 證據索引
 
 - `decisions.tsv`：決策同 checkpoint 紀錄
-- `logs/original-manifest-before.txt`、`logs/original-manifest-after.txt`：原 repo hash，diff 無分別
-- `logs/baseline-test-1.log` 至 `3.log`、`logs/baseline-typecheck.log`、`logs/baseline-build.log`
-- `logs/probe-no-dist.log`：冇 dist 時 17 passed、1 skipped
-- `logs/mutations/summary.tsv` 同 `logs/mutations/M*.log`：12 個 mutation
-- `prototypes/prototype-audit.test.ts`、`logs/prototype-green.log`、`logs/prototype-red-M*.log`
-- `scripts/mutations.py`、`scripts/prototype-red.py`：可重跑
+- `evidence/original-manifest-before.txt`、`evidence/original-manifest-after.txt`：原 repo hash，diff 無分別
+- Baseline 三次 test、typecheck、build 全 log 未附，結果摘要喺正文（18/18 三次、exit 0）
+- `evidence/probe-no-dist.log`：冇 dist 時 17 passed、1 skipped
+- `evidence/mutations-summary.tsv`：12 個 mutation 摘要（逐個全 log 未附）
+- `prototypes/prototype-audit.test.ts`、`evidence/prototype-green.log`、`evidence/prototype-red-summary.txt`
+- Mutation／prototype-red 驅動 script 未附；generic runner 喺 `toolkit/scripts/mutation_runner.py`
 
 ## 附錄：工具包交付
 
-試驗完成之後，按用戶次序用試驗學到嘅嘢執咗零知識工具包，喺 `toolkit/`，另有 `unit-test-audit-toolkit.zip` 可以直接拎去其他 project。內容：README（乜係 pstack、OpenSpec 做咩、方法一段講完、已知限制）、generic AGENT.md playbook（intake、隔離、風險掃描、冇 spec 點推斷、主觀控制、baseline、mutation、合格／不合格 rubric、verdict 分級、報告要求、no-install fallback 附錄）、INSTALL.md（源頭、只裝邊四個 skill、審查先安裝、點適配 harness、OpenSpec CLI 幾時先需要、裝唔到點行）、templates（報告、行為盤點、mutation log、decisions.tsv）、EXAMPLE-adpc-muse.md（今次試驗濃縮）、scripts/mutation_runner.py（generic runner，實測一 killed 一 survived 並還原乾淨）。Toolkit 經 grep 核對，冇本地路徑、memory 或帳戶依賴。限制寫明：只試過一個 TypeScript／Vitest project、12 個 mutation，其他語言同 framework 未驗。
+試驗完成之後，按用戶次序用試驗學到嘅嘢執咗零知識工具包，喺 `toolkit/`。內容：README（乜係 pstack、OpenSpec 做咩、方法一段講完、已知限制）、generic AGENT.md playbook（intake、隔離、風險掃描、冇 spec 點推斷、主觀控制、baseline、mutation、合格／不合格 rubric、verdict 分級、報告要求、no-install fallback 附錄）、INSTALL.md（源頭、只裝邊四個 skill、審查先安裝、點適配 harness、OpenSpec CLI 幾時先需要、裝唔到點行）、templates（報告、行為盤點、mutation log、decisions.tsv）、EXAMPLE-adpc-muse.md（今次試驗濃縮）、scripts/mutation_runner.py（generic runner，實測一 killed 一 survived 並還原乾淨）。Toolkit 經 grep 核對，冇本地路徑、memory 或帳戶依賴。限制寫明：只試過一個 TypeScript／Vitest project、12 個 mutation，其他語言同 framework 未驗。
 
 
-## 附錄二：NIN-645 review 回應（2026-12-19）
+## 附錄二：<review-issue> review 回應（2026-12-19）
 
-小愛同學在Muse review 結果：Report PASS WITH NITS，工具包嚴格零知識 FAIL，prototype 同 hash manifest 因交付冇附 code/log 列 UNVERIFIABLE。回應如下，改動已入本地檔案，更新版全文貼喺 NIN-644 新 comment。
+<reviewer> review 結果：Report PASS WITH NITS，工具包嚴格零知識 FAIL，prototype 同 hash manifest 因交付冇附 code/log 列 UNVERIFIABLE。回應如下，改動已入本地檔案，更新版全文貼喺 <parent-issue> 新 comment。
 
-- Manifest 32 檔澄清：manifest 係喺飛比同學 VM 嘅 `~/workspace/adpc-muse` 做，排除 `.git`、`node_modules`、`dist` 後 32 個檔，檔名清單喺 manifest 本身。該 repo 冇 `nin-541` 資料夾（2026-12-19 再核實，仍然 32 檔、無 nin-541）。Reviewer 本地副本有 nin-541 共 71 檔，係唔同 snapshot，唔係 manifest 漏計；邊個 snapshot 先係準，要用戶判斷。
-- Prototype 證據補齊：`prototypes/prototype-audit.test.ts` 全文、prototype green/red log 摘要、mutation summary 全文貼入 NIN-644 comment，唔再只指本地路徑。
+- Manifest 32 檔澄清：manifest 係喺<author> VM 嘅 `<project-copy>` 做，排除 `.git`、`node_modules`、`dist` 後 32 個檔，檔名清單喺 manifest 本身。該 repo 冇 `<extra-folder>` 資料夾（2026-12-19 再核實，仍然 32 檔、無 <extra-folder>）。Reviewer 本地副本有 <extra-folder> 共 71 檔，係唔同 snapshot，唔係 manifest 漏計；邊個 snapshot 先係準，要用戶判斷。
+- Prototype 證據補齊：`prototypes/prototype-audit.test.ts` 全文、prototype green/red log 摘要、mutation summary 全文貼入 <parent-issue> comment，唔再只指本地路徑。
 - 工具包 must-fix 已修：加 mutation config 範例同 runner 使用步驟；runner 加 baseline sanity check，分 KILLED／SURVIVED／INFRA-ERROR／TIMEOUT，timeout 有 row 續跑；mutation template 同 runner summary schema 統一；AGENT.md 加 sandbox 建立、dependency、hash manifest 具體 recipe 同術語定義；INSTALL.md 補 upstream skill 路徑、safe clone／pin 範例，明文安裝非零知識、no-install 係預設路徑。
 - 宣稱收窄：README 刪 self-contained／zero setup 講法，寫明需要 shell、project test toolchain，runner 要 Python 3.8+（附手動方法）；INSTALL「loses nothing」改為一次 trial 冇證據顯示 verdict 受影響。
 - Report 措辭 nits 已改：F1 標題分清未守住同已出事、P0 定義改準、daemon skip 註明嚴格偏 P1、F3「永遠」改條件講法、F6 收窄到 intervalSeconds。

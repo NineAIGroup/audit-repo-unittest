@@ -1,0 +1,8 @@
+Prototype red runs: each mutant, exactly the targeted prototype failed.
+M03: Tests  1 failed | 6 passed (7) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯ | FAIL  test/prototype-audit.test.ts > audit prototypes > P1 Rule B excludes Canceled
+M04: Tests  1 failed | 6 passed (7) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯ | FAIL  test/prototype-audit.test.ts > audit prototypes > P2 acked comment does not re-queue on next poll (watermark)
+M06: Tests  1 failed | 6 passed (7) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯ | FAIL  test/prototype-audit.test.ts > audit prototypes > P3 backlogIssues follows pagination past 50
+M08: Tests  1 failed | 6 passed (7) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯ | FAIL  test/prototype-audit.test.ts > audit prototypes > P4 latest comment is by createdAt, not array order
+M09: Tests  1 failed | 6 passed (7) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯ | FAIL  test/prototype-audit.test.ts > audit prototypes > P5 config.json intervalSeconds takes effect
+M10: Tests  1 failed | 6 passed (7) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯ | FAIL  test/prototype-audit.test.ts > audit prototypes > P6 stale pid reports running=false pid=null
+M11: Tests  1 failed | 6 passed (7) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯ | FAIL  test/prototype-audit.test.ts > audit prototypes > P7 stopWatcher does not kill a stranger pid

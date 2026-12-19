@@ -53,7 +53,7 @@ revival logic had zero tests, found by scanning non-code executables.
 
 ## How the verdict was reached
 
-Verdict: useful with important gaps.
+Verdict: Useful with important gaps.
 
 Not Decorative: core poll rules were killed by tests, assertions were mostly
 exact, and the mock boundary was right, a fake CLI subprocess instead of

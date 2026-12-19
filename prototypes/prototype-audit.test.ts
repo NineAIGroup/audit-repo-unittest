@@ -16,20 +16,20 @@ import { stopWatcher, watcherStatus } from "../src/watcher.js";
 const here = dirname(fileURLToPath(import.meta.url));
 const fakeLinear = join(here, "fixtures", "fake-linear.mjs");
 chmodSync(fakeLinear, 0o755);
-const VIEWER = { id: "viewer-1", name: "飛比同學", email: "fake@example.com" };
+const VIEWER = { id: "viewer-1", name: "<author>", email: "fake@example.com" };
 const OTHER = "other-1";
 
 function issue(identifier: string, status: string) {
   return {
     id: `uuid-${identifier}`, identifier, title: `Title ${identifier}`, status,
     statusType: status === "Backlog" || status === "Agent-idle" ? "backlog" : "started",
-    url: `https://linear.app/nineai/issue/${identifier}`, project: "proj",
-    assignee: "飛比同學", assigneeId: VIEWER.id, priorityName: "High",
+    url: `https://linear.app/<workspace>/issue/${identifier}`, project: "proj",
+    assignee: "<author>", assigneeId: VIEWER.id, priorityName: "High",
     description: `Desc ${identifier}`,
   };
 }
 function comment(id: string, authorId: string, createdAt: string) {
-  return { id, author: authorId === VIEWER.id ? "飛比同學" : "Reviewer", authorId, body: `body ${id}`, url: `https://example.com/${id}`, createdAt };
+  return { id, author: authorId === VIEWER.id ? "<author>" : "Reviewer", authorId, body: `body ${id}`, url: `https://example.com/${id}`, createdAt };
 }
 
 let home: string;

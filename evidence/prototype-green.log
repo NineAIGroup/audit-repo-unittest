@@ -1,5 +1,5 @@
 
- RUN  v2.1.9 /home/hatch/workspace/unit-test-audit-adpc-muse/sandbox
+ RUN  v2.1.9 <sandbox>
 
  ✓ test/prototype-audit.test.ts (7 tests) 1978ms
    ✓ audit prototypes > P1 Rule B excludes Canceled 370ms

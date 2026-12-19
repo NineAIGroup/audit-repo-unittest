@@ -3,7 +3,7 @@
 > vitest run
 
 
- RUN  v2.1.9 /home/hatch/workspace/unit-test-audit-adpc-muse/sandbox
+ RUN  v2.1.9 <sandbox>
 
 unknown event id: evt_nope
  ✓ test/adpc-muse.test.ts (18 tests | 1 skipped) 3724ms
