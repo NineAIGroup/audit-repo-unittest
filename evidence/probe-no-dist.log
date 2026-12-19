@@ -1,0 +1,19 @@
+
+> adpc-muse@0.1.0 test
+> vitest run
+
+
+ RUN  v2.1.9 <sandbox>
+
+unknown event id: evt_nope
+ ✓ test/adpc-muse.test.ts (18 tests | 1 skipped) 3724ms
+   ✓ Rule A > queues only unmapped status-name Backlog; Agent-* ignored; mapped skipped 1085ms
+   ✓ Rule B > includes ReadyForReview/ReviewHaveFeedback, excludes Duplicate/Done/Triage/InReview/Agent-* 704ms
+   ✓ Rule B > ignores own latest comment; watermark dedups; new comment re-queues 1395ms
+   ✓ watcher status + doctor > doctor passes with mock linear; fails with missing bin 313ms
+
+ Test Files  1 passed (1)
+      Tests  17 passed | 1 skipped (18)
+   Start at  12:55:03
+   Duration  4.67s (transform 264ms, setup 0ms, collect 331ms, tests 3.72s, environment 0ms, prepare 119ms)
+

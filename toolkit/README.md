@@ -1,0 +1,73 @@
+# Unit test audit toolkit
+
+A method for auditing the quality and coverage of an existing
+test suite, then giving evidence-based suggestions for how tests should be
+written or improved. Hand this folder to an agent with an unknown repo. The
+agent needs no prior knowledge of pstack, OpenSpec, or the project this
+toolkit was distilled from.
+
+## Start here
+
+1. Read `AGENT.md`. It is the full playbook. Follow it end to end.
+2. Read `INSTALL.md` only if you want the underlying skills installed.
+   Installation is optional. `AGENT.md` contains a no-install fallback with
+   the essential rules inline, so the method works without installing skills. You still need a shell, the project's own test toolchain, and Python 3.8+ if you use the mutation runner script (a manual mutation method is in AGENT.md if you have no Python).
+3. Copy `templates/` into your experiment folder and fill them in as you go.
+4. Read `EXAMPLE-adpc-muse.md` for one real run: what the evidence looked
+   like and how the verdict was reached.
+
+## What pstack is
+
+pstack is a set of agent workflow skills and principles by Lauren Tan
+("poteto"), published at https://github.com/backnotprop/pstack (MIT). It is
+not a test framework. The principles this toolkit uses:
+
+- Verify against evidence, not feel. A step is done when its check passes.
+- Attack the premise before the details. The first assumption is often wrong.
+- A finding survives only when a run proves it.
+- Write plainly. Lead with the result. Cut filler.
+- Prefer no test over a bad test.
+
+Four pstack skills carry this method. `interrogate` is adversarial review:
+try to break the thing and prove each finding with a run. `tdd` defines a
+good regression test: encodes intended behaviour, fails before, passes
+after, narrowest executable check. `show-me-your-work` keeps one append-only
+decision and evidence log. `unslop` is the writing standard for the report.
+
+## What OpenSpec contributes
+
+OpenSpec (https://github.com/Fission-AI/OpenSpec) is a spec-driven change
+lifecycle: Explore, Propose, Apply, Review/Verify, Fix, Archive, Follow up.
+This toolkit borrows the lifecycle as method. You do not need the OpenSpec
+CLI to audit tests, and you must not run `openspec init` inside a repo you
+are only auditing. Use the CLI only when the project already uses OpenSpec
+or the user asks for it.
+
+## The method in one paragraph
+
+Do not assume there are no tests, and do not trust that green tests guard
+anything. Inventory the behaviours that matter, ranked by risk and by how
+well each behaviour is specified. Run the suite in an isolated copy to get a
+baseline. Then interrogate: deliberately break one high-risk behaviour at a
+time in the copy, run the tests, and record whether a test failed for the
+right reason (killed) or the suite stayed green (survived). A survived
+mutation is a verified gap, not an opinion. Write the verdict first, keep
+verified findings separate from subjective suggestions, and prove each
+suggested test with a prototype that fails against the mutant and passes
+against the original code.
+
+## Known limits
+
+State these in every report. Do not claim generality the evidence lacks.
+
+- Trialled once, on one TypeScript/Node project with Vitest, 18 tests,
+  12 mutations. Other languages and frameworks are untested by this toolkit.
+- Mutation selection is judgement. A killed mutation proves that one break
+  is caught. It does not prove the behaviour is fully guarded.
+- The verdict scale has judgement at the boundaries. Report the numbers
+  behind the verdict so a reader can disagree.
+- Where no spec exists, intended behaviour is inferred. A survived mutation
+  then proves "no test guards this", not "this behaviour is correct".
+- Coverage percentage is supporting evidence only. Never install coverage
+  tooling just to get a number, and never let a high percentage override a
+  survived mutation.
