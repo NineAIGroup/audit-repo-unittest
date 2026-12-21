@@ -10,6 +10,42 @@ Goal: judge whether the tests guard the behaviour that matters, name what
 is missing with evidence, and suggest concrete tests. You are not fixing
 the project unless the user separately asks.
 
+## Embedded skills
+
+Canonical skill texts live in skills/ in this toolkit: interrogate, tdd,
+show-me-your-work, unslop, and five principle skills (prove-it-works,
+attack-the-premise, test-behavior-not-implementation,
+sequence-verifiable-units, encode-lessons-in-structure). Provenance,
+pinned commit, licence, and per-file adaptation notes live in
+skills/SOURCES.md. Read the embedded file when a phase below names the
+skill. No installation step is required and no agent-specific setup
+is assumed. The appendix at the end of this file summarises the same
+rules for quick reference. Embedded text wins on conflict.
+
+How the skills apply here, in one line each:
+- interrogate: findings count only when a run proves them. Rerun proof
+  before reporting. No fixes in an audit.
+- tdd: qualified-test rubric only in audit work (fails before, passes
+  after, narrowest check, prefer no bad test). The production fix step
+  applies only when the user separately asked for fixes.
+- show-me-your-work: one append-only decisions.tsv, evidence as
+  pointers, superseding rows for errors, never edited history.
+- unslop: report writing rules. Sentence case headings, no em or en
+  dashes, no banned abstract nouns, straight quotes, active voice,
+  numbers over adjectives.
+- prove-it-works: verify against the real artefact. Proxies such as
+  file times, cached output, and self-reports do not count.
+- attack-the-premise: write the shared premise as one sentence and
+  test it directly before building on it.
+- test-behavior-not-implementation: judge each test by two imagined
+  edits. Break the behaviour and the test must fail. Change only
+  internals and the test must keep passing.
+- sequence-verifiable-units: order work as small units that each end
+  in a checked state. Do not advance until the current unit is green.
+- encode-lessons-in-structure: a repeated correction becomes a runner
+  default, a lint, a script, or a gate. Text reminders are the fallback.
+
+
 ## Hard boundaries
 
 Default boundaries. The user's instruction overrides them only when explicit.
@@ -30,10 +66,58 @@ Default boundaries. The user's instruction overrides them only when explicit.
 - Record a hash manifest of the original repo before the work, excluding
   version-control internals, dependency folders and build output. Re-check
   at the end and state whether it is unchanged.
+- Location map, stated at the start and checked before any change:
+  project is read only, sandbox holds every run, vendor holds tool
+  clones outside both, global installs equal zero unless the owner
+  explicitly orders a named exception. A pre-existing tool on PATH
+  with a different version than a vendored pin is a shadow risk:
+  resolve bare commands, compare versions, and use absolute paths on
+  mismatch. Record the map in the decision log.
+- Checkpoint gates: plan, setup, core results, and deliverable each
+  pass an independent read-only reviewer before the next phase starts.
+  See Checkpoint gates below. Small actions such as a single read or
+  count need no gate. A gate that has not passed blocks progress,
+  however small the next step looks.
+
+## Checkpoint gates
+
+Four gates, one reviewer prompt template per gate in templates/.
+
+- CP-A Plan. Runs before rollback, installs, or any audit run.
+  Verifies requirement coverage, safety, fallbacks, and gate placement.
+- CP-B Setup. Runs after rollback and installs, before baseline work.
+  Verifies clean tree state, manifest equality, pinned vendor commits,
+  reviewed scripts, sandbox isolation, and that tool init inside the
+  sandbox adds only allowlisted files. Anything outside the allowlist
+  is a FAIL, not a footnote.
+- CP-C Core. Runs after baseline and mutation logs exist, before
+  verdict writing. Recomputes counts from logs, including kill counts,
+  failing test names, prototype red and green results, and revert
+  proofs.
+- CP-D Deliverable. Runs after the report exists, before handback.
+  Recomputes every report number from logs, checks human and machine
+  halves agree, and confirms the original repo stayed untouched.
+
+Reviewers are independent sessions with fresh context. They run read
+only: no commands against the original repo, no edits anywhere. A
+reviewer may run inside the sandbox copy or read logs on disk. Output
+format is PASS or FAIL, must-fix items first, then minor items, then a
+markers section, then a reviewed-by line and an Attention section.
+Same-vendor reviewers must say so. Cross-vendor review is a bonus
+never to be claimed without evidence.
+
 
 ## Phase 1. Explore: premise, inventory, risk map
 
 ### Attack the premise
+
+Write the premise under test as one sentence before acting on it, in
+the decision log. Pick an observation that would come out differently
+if that sentence were false, and make that observation first
+(principle attack-the-premise in skills/). Example from the trial
+audit: the owner believed there might be no unit tests. One inventory
+count settled it, and the audit question changed completely.
+
 
 The user may believe there are no tests, or that tests are fine. Check
 first. Count test files, cases and assertions. Find the runner and how it is
@@ -43,16 +127,16 @@ only "are there tests". It is "do they guard the behaviour that matters".
 ### Decide scan scope by risk
 
 Small repo: inventory everything. Large repo: do not read every line. List
-the surfaces first, then weight by risk.
+the areas first, then weight by risk.
 
-Surfaces include commands and CLI entry points, HTTP routes and controllers,
+Areas include commands and CLI entry points, HTTP routes and controllers,
 models and state stores, background jobs and schedulers, install and
 migration paths, config parsing, external API clients, and non-code
 executables: shell hooks, scripts, service units, CI configuration. Trial
 lesson: a 129-line shell hook carried wake and revival logic and had zero
 tests. It was invisible to a source-only scan.
 
-Rank each surface by: damage if it breaks (data loss, duplicate work,
+Rank each area by: damage if it breaks (data loss, duplicate work,
 missed work, silent no-op, killing the wrong process, burning quota or
 money), likelihood of change, and how much existing test evidence exists.
 Spend mutation effort where damage is high and evidence is thin.
@@ -66,6 +150,33 @@ For each behaviour record, in `templates/behaviour-inventory.md` format:
   reading). Mark inferred behaviour as inferred, with confidence.
 - Risk if it breaks.
 - Existing test evidence: file and line, or "none found".
+
+### Verification interview
+
+Borrow the five interview questions from the embedded verification
+skill creation text and answer them for the audit itself before runs:
+
+- User-facing areas: what does a user touch? Routes, CLI commands, an
+  API, a library? Pick the primary area and list the rest. The
+  behaviour inventory below is the audit form of a feature map. Use
+  one name.
+- Run: how does this repo run its tests and start its app? Take the
+  command from repo docs, CI config, or manifest scripts, in that
+  order. Note ports, env vars, seed data, and auth needs.
+- Drive: how can a check interact with the real code? Existing test
+  harnesses first, then generic recipes per stack.
+- Observe: what evidence can a check capture? Response bodies, logs,
+  exit codes, files written, state read back. Evidence means raw
+  observed output, never a conclusion copied from code reading.
+- Isolate: can two instances or runs sit side by side? Ports, data
+  dirs, HOME, profiles. If not, records must say the run mode is
+  serial and why.
+
+Two rules ride along. Drive checks through the real user path: no
+internal setters, test-only endpoints, or mocks of the subject as
+evidence. And a generated check that has never executed end to end is
+a draft, not evidence: run it once on the original, watch it behave,
+then trust it inside mutation runs.
 
 ### Inferring behaviour with no spec
 
@@ -130,6 +241,18 @@ Work in an experiment folder outside the repo, for example
    network, account or service side effects before the first run. If you
    cannot establish isolation, stop and report.
 
+Doctor check, before the first baseline run. One read only pass answers
+whether this copy is worth testing: manifest matches the original on
+the stated exclusions, no symlinks escape the copy, the test command
+resolves inside the sandbox venv or toolchain, PATH bare commands
+match the pinned versions or absolute paths replace them, and env
+carries no real credentials or app secrets beyond fakes you set.
+Record each answer in the decision log. A failed doctor item stops
+the run until fixed or reported as a blocker. Evidence preservation
+rides along: cleanup removes caches, build output, and scratch state,
+never logs, manifests, decision rows, or prototype files. Name where
+evidence lives in the decision log before cleanup paths run.
+
 Terms used in this toolkit: a *watermark* is a stored marker of what was
 already processed, so the same input is not handled twice. A *manifest*
 here is the hash list above. A *fresh-clone probe* is rerunning tests
@@ -185,8 +308,18 @@ Trial lessons that generalise:
   "latest" or "first" matters.
 - State files can point at dead or reused resources. Test stale pid,
   stranger pid, missing file and malformed file paths.
-- Whole surfaces can have zero tests. Check hooks, scripts and install
+- Whole areas can have zero tests. Check hooks, scripts and install
   paths explicitly, not only the main language.
+
+### Candidate mutations considered
+
+List breaks you considered and kept out of the headline sample, each
+with a reason: comparability with an earlier audit, low damage,
+unobservable in one run, unreachable through current tools, prose
+only, or blocked on an open owner decision. One decision log row
+names the rejected candidates. Repeating an earlier sample verbatim
+buys comparability and pays with tunnel vision. Say both halves in
+the report retrospective.
 
 ### Running mutations
 
@@ -197,6 +330,17 @@ Verify the revert with a diff against a pristine copy. `scripts/`
 in this toolkit has a generic runner. A survived verdict only covers the
 tests you actually ran. Say which.
 
+Runner warnings to heed. Bytecode protections are defaults in the
+runner: inherited pycache settings lose to a fresh per-invocation
+prefix and bytecode writing stays off unless config env overrides.
+Equal-size mutants print a WARN and land in warnings.txt, because
+stale bytecode of identical size and same-second mtime can mask
+execution. Treat a WARN row as a rerun trigger with protections
+confirmed, never as decoration. Prototype tests inside the scored
+suite contaminate verdicts: set test_exclude_paths for prototype
+files, heed collected-prototype warnings, and rerun clean when a
+warning fires.
+
 Using the runner: copy `templates/mutation-config.example.json`, edit
 every value (sandbox path, test command as an argv list, isolated env,
 one entry per mutation with `old` occurring exactly once in `file`), then
@@ -206,7 +350,7 @@ sanity check; if that fails it records INFRA-ERROR and stops, because
 mutation verdicts on a red baseline mean nothing. Verdicts are SURVIVED
 (exit 0), KILLED (failed with test-failure markers in the output),
 INFRA-ERROR (failed without such markers: broken command, missing
-dependency, crashed harness; not evidence about tests) and TIMEOUT (row
+dependency, crashed test runner; not evidence about tests) and TIMEOUT (row
 recorded, runner continues). Credential-looking env vars are stripped by
 default (name-based stripping, not an allowlist; other vars pass
 through). A timeout kills the test command but may leave grandchildren
@@ -274,9 +418,9 @@ An unqualified test, any one of these:
 
 Before scoring, write your verdict thresholds down (in the decision log)
 so the verdict is not fitted to the results afterwards. A workable set:
-Strong = no survived high-risk mutation and no zero-test surface;
+Strong = no survived high-risk mutation and no zero-test area;
 Useful with important gaps = core behaviour killed, but some high-risk
-mutations survived or one surface untested; Weak = many sampled
+mutations survived or one area untested; Weak = many sampled
 high-risk mutations survived, only some core behaviour guarded;
 Decorative = suite green while sampled behaviour breaks freely, or
 assertions trivial, or skips hide the real checks; No tests = none
@@ -299,10 +443,10 @@ Verdict scale. State the numbers behind it. Boundaries are judgement.
 - Weak: many sampled high-risk mutations survive; only some core
   behaviour is guarded.
 - Useful with important gaps: core behaviours are killed by tests, but
-  survived mutations, an untested critical surface, or silent-skip risk
+  survived mutations, an untested critical area, or silent-skip risk
   remain.
 - Strong: sampled high-risk mutations are killed for the right reason, no
-  critical surface is untested, baseline is deterministic, skips are
+  critical area is untested, baseline is deterministic, skips are
   accounted for, and error paths are covered.
 
 Report requirements:
@@ -322,6 +466,26 @@ Report requirements:
 8. Limits: languages and frameworks actually tried, mutation count and
    scope, what was not run and why.
 
+### Scope exclusions and dual reading
+
+The owner may exclude an area from audit scope, for example CI
+workflow code owned by a platform team. Record the exclusion, its
+reason, and the decision point in the decision log and in a Scope
+exclusions section of the report. Verdicts then carry two readings
+when they differ: the headline label under the counting rule stated
+in the report, and the app-only label beside it. Each label gets its
+own basis sentence tied to recomputed numbers. Never copy a label or
+a score from another snapshot. A justification that belongs to an
+earlier enhanced run stays on that run history row.
+
+### Delivery options
+
+Report in the user language. Offer point form and simple wording when
+the user prefers them, including a Cantonese summary option when the
+conversation runs in Cantonese. An indicative numeric score appears
+only on request, per reading, each with basis text and an unofficial
+label. Qualitative verdict names stay authoritative.
+
 ### Prototype the top suggestions
 
 For each survived mutation you call P0 or P1, write the suggested test in
@@ -340,6 +504,24 @@ work. They are not delivered to the project unless the user asks.
    committed or pushed.
 4. Do not present sandbox results as project changes.
 
+## Replay and compare
+
+Re-running the audit on a later snapshot is a first class mode, not a
+fresh improvisation. Keep the headline mutation set identical when the
+comparison question is whether guards improved or regressed, and say
+so. Record candidate mutations considered for a fresh set separately.
+
+Steps: baseline x3 on the new snapshot, the same mutations, prototypes
+re-proven or cited with explicit log paths from the earlier run, then
+a diff against the previous report classified per item: numbers
+changed (investigate first, never assume identical), wording only,
+process evidence only, or scope decision changed. History rows carry
+snapshot kind (original, re-audit original, expanded uncommitted
+worktree), commit for app code, commit or null for tests with the
+reason paired, dual verdict labels, and the same metric keys per row.
+Grouping by commit alone is a bug: uncommitted test changes share
+the app commit.
+
 ## Decision log
 
 Keep one append-only `decisions.tsv` from the template header. Log decision
@@ -348,9 +530,49 @@ established, baseline result, mutation summary, a correction when an
 earlier claim was wrong. A wrong row gets a superseding row. Never edit
 history. Evidence cells are pointers: a path, a command, a file and line.
 
+Write rows with scripts/decision_log.py from the toolkit root. It
+implements the upstream helper behaviour portably: append only, UTC
+stamp, header on first use, tab and newline stripping, formula-leading
+cells quoted. Log at decision time. Rows written later in a batch must
+say so in the row itself. Checkpoint verdicts get their own rows with
+gate name, PASS or FAIL, reviewer session id, and date in evidence.
+A step with no passed gate behind it never earns a done row.
+
+## Agent markers
+
+Marker format is hybrid. First use of a skill or tool inside a phase
+takes the full pipe form: [PSTACK USED | skill name | purpose here].
+Later uses inside the same phase take a registered short code with no
+repeated purpose, or a short purpose suffix when the purpose differs.
+OpenSpec follows the same shape: full form first, then short codes
+[OS·init], [OS·propose], [OS·validate], [OS·archive]. Other expected
+skills follow the same pattern once registered in the table below.
+A phase ends with one recap line: Skills used: name, name, name.
+
+Registered short codes: prove-it-works [PU·prove], attack-the-premise
+[PU·premise], interrogate [PU·interrogate], tdd [PU·tdd], unslop
+[PU·unslop], show-me-your-work [PU·log],
+sequence-verifiable-units [PU·sequence],
+test-behavior-not-implementation [PU·behavior],
+encode-lessons-in-structure [PU·encode], explain-the-number
+[PU·number], arena [PU·arena]. Unregistered short codes are invalid.
+
+Timing rule: mark at the moment of use in visible conversation. Recap
+lines summarise, body markers are the timing evidence. Read but not
+applied gets labelled read, not applied, with the reason. Never mark
+a skill nobody used.
+
+Main agents emit markers at point of use. Any agent spawning a
+subagent must instruct the reply to carry a markers section listing
+skills actually used with purposes. Checkpoint reviewers audit
+markers on both sides: expected skills present, first use per phase
+in full form, short codes registered, purposes matching real steps,
+artefacts present for every claim. A marker is a pointer, never
+proof. Cross-check against logs and files before trusting it.
+
 ## Appendix. No-install fallback: the essential rules inline
 
-If the pstack skills cannot be installed, these rules are the method.
+If the pstack skills cannot be installed, these rules are the method. Embedded copies in skills/ are canonical. This appendix summarises them. Embedded text wins on conflict.
 
 Interrogate. Adversaries try to break the change. A finding survives only
 when a run proves it, with the exact command and output. Report findings.
