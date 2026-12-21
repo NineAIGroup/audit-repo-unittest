@@ -1,0 +1,259 @@
+{
+  "schema_version": null,
+  "generated_at": null,
+  "repo": {
+    "name": null,
+    "commit": null
+  },
+  "audit_sequence": null,
+  "snapshot_kind": "REAUDIT_ORIGINAL",
+  "audit": {
+    "method": null,
+    "mutation_set_id": null,
+    "thresholds_summary": null,
+    "toolkit_name": null
+  },
+  "verdict": {
+    "label": "Useful with important gaps",
+    "label_app_only": "Useful with important gaps",
+    "label_app_only_basis": null,
+    "score_indicative": {
+      "overall_10": null,
+      "overall_is_official": null,
+      "overall_basis": null,
+      "app_only_10": null,
+      "app_only_is_official": null,
+      "app_only_basis": null
+    },
+    "verdict_scale_enum": [
+      "No tests",
+      "Decorative",
+      "Weak",
+      "Useful with important gaps",
+      "Strong"
+    ]
+  },
+  "metrics": {
+    "tests_total_defined": null,
+    "tests_executed": null,
+    "tests_passed": null,
+    "tests_failed": null,
+    "tests_skipped": null,
+    "pass_rate_pct": null,
+    "pass_rate_of_defined_pct": null,
+    "assertions": null,
+    "assertions_source": null,
+    "baseline_runs": null,
+    "flaky_runs_observed": null,
+    "duration_seconds_median": null,
+    "duration_source": null
+  },
+  "coverage": {
+    "tool": null,
+    "statements_total": null,
+    "statements_missed": null,
+    "coverage_pct": null,
+    "modules": [
+      {
+        "path": null,
+        "statements": null,
+        "missed": null,
+        "pct": null,
+        "missed_lines": [
+          null
+        ]
+      }
+    ]
+  },
+  "test_quality": {
+    "strengths": [
+      "TODO"
+    ],
+    "weaknesses": [
+      "TODO"
+    ]
+  },
+  "mutations": {
+    "total_sampled": null,
+    "killed": null,
+    "survived": null,
+    "infra_error": null,
+    "timeout": null,
+    "kill_rate_pct": null,
+    "kill_rate_of_sampled_pct": null,
+    "kill_rate_formula": null,
+    "results": [
+      {
+        "id": "M01",
+        "behaviour": null,
+        "break_applied": null,
+        "result": "SURVIVED",
+        "exit_code": null,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "PROVEN_RED_GREEN",
+        "prototype": {
+          "test_name": null,
+          "green_on_original": null,
+          "red_on_mutant": null,
+          "single_failure": null
+        }
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "title": null,
+      "area": null,
+      "behaviour": null,
+      "source_type": "DOCUMENTED",
+      "risk": null,
+      "priority": "P0",
+      "fixture_needed": null,
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": null,
+          "anchor": null
+        }
+      ],
+      "effect_if_broken": null,
+      "prototype_test": null,
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    }
+  ],
+  "owner_decisions": [
+    {
+      "id": "OD1",
+      "topic": null,
+      "related_findings": [
+        "TODO"
+      ],
+      "decision_needed": null,
+      "test_locking": "DO_NOT_LOCK_YET"
+    }
+  ],
+  "suggestions": [
+    {
+      "priority": "P0",
+      "title": null,
+      "finding_ids": [
+        "TODO"
+      ],
+      "owner_decision_ids": [],
+      "test_names": [
+        "TODO"
+      ],
+      "prototype_status": "PROVEN"
+    }
+  ],
+  "inventory_summary": {
+    "counting_method": null,
+    "behaviours_total": null,
+    "behaviours_with_no_test": null,
+    "areas": [
+      {
+        "area": null,
+        "behaviours": null,
+        "with_no_test": null
+      }
+    ],
+    "prose_discrepancy_note": null
+  },
+  "history": [
+    {
+      "audit_sequence": null,
+      "audit_id": null,
+      "date": null,
+      "snapshot_kind": "ORIGINAL",
+      "commit_app": null,
+      "commit_tests": null,
+      "verdict_overall": "Useful with important gaps",
+      "verdict_app_only": null,
+      "tests_total_defined": null,
+      "tests_executed": null,
+      "tests_passed": null,
+      "tests_failed": null,
+      "tests_skipped": null,
+      "pass_rate_pct": null,
+      "pass_rate_of_defined_pct": null,
+      "coverage_pct": null,
+      "mutations_total": null,
+      "mutations_killed": null,
+      "mutations_survived": null,
+      "kill_rate_pct": null,
+      "kill_rate_of_sampled_pct": null,
+      "note": null
+    }
+  ],
+  "pstack_skills": [
+    {
+      "name": null,
+      "pinned_commit": null,
+      "how_used": null
+    }
+  ],
+  "openspec": {
+    "cli_version": null,
+    "pinned_commit": null,
+    "install_route": null,
+    "used_in": null,
+    "changes": [
+      {
+        "name": null,
+        "validate": null
+      }
+    ]
+  },
+  "agent_communication": {
+    "marker_format": null,
+    "marker_aliases": {
+      "pstack": {
+        "prove-it-works": null,
+        "attack-the-premise": null,
+        "interrogate": null,
+        "tdd": null,
+        "unslop": null,
+        "show-me-your-work": null,
+        "sequence-verifiable-units": null,
+        "test-behavior-not-implementation": null,
+        "encode-lessons-in-structure": null,
+        "explain-the-number": null,
+        "arena": null
+      },
+      "openspec": {
+        "init": null,
+        "propose": null,
+        "validate": null,
+        "archive": null
+      }
+    },
+    "applied_to": [
+      "TODO"
+    ],
+    "rule": null
+  },
+  "checkpoints": [
+    {
+      "gate": "CP-A",
+      "result": "PASS",
+      "reviewer_session": null,
+      "date": null,
+      "note": null
+    }
+  ],
+  "same_vendor_reviewer_caveat": null,
+  "limits": [
+    "TODO"
+  ],
+  "evidence_index": [
+    {
+      "base": "AUDIT3_EXP",
+      "path": null,
+      "kind": "report"
+    }
+  ]
+}
