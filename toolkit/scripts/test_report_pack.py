@@ -69,6 +69,34 @@ class ValidateTest(unittest.TestCase):
         errors = report_pack.validate_report(d)
         self.assertTrue(any("verdict.label" in e for e in errors), errors)
 
+    def test_malformed_section_types_error_not_crash(self):
+        for key, bad in [("repo", "x"), ("metrics", []),
+                         ("findings", {"a": 1}), ("checkpoints", {"a": 1})]:
+            d = load_example()
+            d[key] = bad
+            errors = report_pack.validate_report(d)
+            self.assertTrue(any(key in e for e in errors), (key, errors))
+
+    def test_schema_version_and_absolute_paths(self):
+        d = load_example()
+        d["schema_version"] = "9.9"
+        d["limits"] = ["see /home/someone/secret.log",
+                       r"see C:\Users\someone\secret.log",
+                       "session ses_abcdefghijklmnop"]
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("schema_version" in e for e in errors), errors)
+        self.assertTrue(any("absolute local path" in e for e in errors),
+                        errors)
+        self.assertTrue(any("raw session id" in e for e in errors), errors)
+
+    def test_negative_counts_and_sampled_mismatch_fail(self):
+        d = load_example()
+        d["metrics"]["tests_passed"] = -5
+        d["mutations"]["total_sampled"] = 1
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("non-negative" in e for e in errors), errors)
+        self.assertTrue(any("total_sampled" in e for e in errors), errors)
+
     def test_skeleton_is_draft_and_fails(self):
         d = json.loads(SKELETON.read_text())
         errors = report_pack.validate_report(d)
@@ -92,6 +120,24 @@ class PackTest(unittest.TestCase):
             self.assertEqual(report_pack.validate_md_dir(packed / "mds"), [])
             refuse = report_pack.pack(out / "mds", src_json, packed)
             self.assertTrue(any("non-empty" in e for e in refuse), refuse)
+
+    def test_pack_force_same_dir_and_stale_cleanup(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "scaffolded"
+            self.assertEqual(report_pack.scaffold(out), [])
+            (out / "mds" / "stale-extra.md").write_text("stale")
+            src_json = out / "json" / "report.json"
+            src_json.write_text(EXAMPLE.read_text())
+            # Packing a deliverable onto itself with --force is a no-op
+            # copy, not a SameFileError, and stale sections are removed.
+            self.assertEqual(
+                report_pack.pack(out / "mds", src_json, out, force=True), [])
+            self.assertFalse((out / "mds" / "stale-extra.md").exists())
+            not_a_dir = Path(td) / "afile"
+            not_a_dir.write_text("x")
+            errors = report_pack.scaffold(not_a_dir)
+            self.assertTrue(any("not a directory" in e for e in errors),
+                            errors)
 
 
 if __name__ == "__main__":

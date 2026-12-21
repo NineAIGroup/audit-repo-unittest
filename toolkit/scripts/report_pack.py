@@ -63,7 +63,10 @@ SNAPSHOT_KINDS = {"ORIGINAL", "REAUDIT_ORIGINAL", "ENHANCED_UNCOMMITTED_WORKTREE
 HASH_RE = re.compile(r"^[0-9a-f]{40}$")
 SESSION_REDACTED_RE = re.compile(r"^sha256:[0-9a-f]{12}$")
 SESSION_RAW_RE = re.compile(r"^ses_[A-Za-z0-9]{15,}")
-ABS_PREFIXES = ("/Users/", "/private/")
+SESSION_RAW_ANYWHERE_RE = re.compile(r"ses_[A-Za-z0-9]{15,}")
+ABS_PATH_RE = re.compile(
+    r"(?:^|[\s\"'(=:])(/(?:Users|home|private|tmp|var|etc|opt|root|mnt|Volumes)/)"
+    r"|(?:^|[\s\"'(=:])([A-Za-z]:\\)")
 TOL = 0.06
 
 
@@ -87,6 +90,26 @@ def _close(errors, label, got, want):
         errors.append(f"{label}: got {got!r}, want {want:.1f} (tolerance {TOL})")
 
 
+def _section(errors, data, key, kind):
+    value = data.get(key)
+    if not isinstance(value, kind):
+        errors.append(f"{key} must be a JSON "
+                      f"{'object' if kind is dict else 'array'}, "
+                      f"got {type(value).__name__}")
+        return kind()
+    return value
+
+
+def _check_counts(errors, label, obj, fields):
+    for field in fields:
+        value = obj.get(field)
+        if value is not None and not (isinstance(value, int)
+                                      and not isinstance(value, bool)
+                                      and value >= 0):
+            errors.append(f"{label}.{field} must be a non-negative "
+                          f"integer or null, got {value!r}")
+
+
 def validate_report(data):
     errors = []
     if not isinstance(data, dict):
@@ -98,22 +121,31 @@ def validate_report(data):
         errors.append(f"unexpected top-level key (schema 1.0 strict): {extra}")
     if errors:
         return errors
-    repo = data.get("repo") or {}
+    if data.get("schema_version") != "1.0":
+        errors.append(f"schema_version must be '1.0', "
+                      f"got {data.get('schema_version')!r}")
+    repo = _section(errors, data, "repo", dict)
     commit = repo.get("commit")
     if not (isinstance(commit, str) and HASH_RE.match(commit)):
         errors.append(f"repo.commit must be a full 40-char hash, got {commit!r}")
     if data.get("snapshot_kind") not in SNAPSHOT_KINDS:
         errors.append(f"snapshot_kind must be one of {sorted(SNAPSHOT_KINDS)}, got {data.get('snapshot_kind')!r}")
-    verdict = data.get("verdict") or {}
+    verdict = _section(errors, data, "verdict", dict)
     if verdict.get("label") not in VERDICT_LABELS:
         errors.append(f"verdict.label invalid: {verdict.get('label')!r}")
     if verdict.get("label_app_only") is not None and verdict.get("label_app_only") not in VERDICT_LABELS:
         errors.append(f"verdict.label_app_only invalid: {verdict.get('label_app_only')!r}")
-    score = verdict.get("score_indicative") or {}
+    score = verdict.get("score_indicative")
+    if not isinstance(score, dict):
+        errors.append("verdict.score_indicative must be a JSON object")
+        score = {}
     for side in ("overall", "app_only"):
         if score.get(side + "_is_official") is not False:
             errors.append(f"verdict.score_indicative.{side}_is_official must be false not official")
-    metrics = data.get("metrics") or {}
+    metrics = _section(errors, data, "metrics", dict)
+    _check_counts(errors, "metrics", metrics,
+                  ("tests_total_defined", "tests_executed", "tests_passed",
+                   "tests_failed", "tests_skipped"))
     passed, failed = metrics.get("tests_passed"), metrics.get("tests_failed")
     executed, defined = metrics.get("tests_executed"), metrics.get("tests_total_defined")
     if _is_num(passed) and _is_num(failed) and _is_num(executed) and executed != passed + failed:
@@ -122,8 +154,11 @@ def validate_report(data):
         _close(errors, "metrics.pass_rate_pct", metrics.get("pass_rate_pct"), passed / executed * 100)
     if _is_num(passed) and _is_num(defined) and defined:
         _close(errors, "metrics.pass_rate_of_defined_pct", metrics.get("pass_rate_of_defined_pct"), passed / defined * 100)
-    coverage = data.get("coverage") or {}
-    modules = coverage.get("modules") or []
+    coverage = _section(errors, data, "coverage", dict)
+    modules = coverage.get("modules")
+    if not isinstance(modules, list):
+        errors.append("coverage.modules must be a JSON array")
+        modules = []
     if _is_num(coverage.get("statements_total")):
         msum = sum(m.get("statements") or 0 for m in modules if isinstance(m, dict))
         if msum != coverage["statements_total"]:
@@ -132,12 +167,21 @@ def validate_report(data):
         msum = sum(m.get("missed") or 0 for m in modules if isinstance(m, dict))
         if msum != coverage["statements_missed"]:
             errors.append(f"coverage.modules missed sum {msum} != statements_missed {coverage['statements_missed']}")
-    mutations = data.get("mutations") or {}
-    results = mutations.get("results") or []
+    mutations = _section(errors, data, "mutations", dict)
+    _check_counts(errors, "mutations", mutations,
+                  ("total_sampled", "killed", "survived", "infra_error",
+                   "timeout"))
+    results = mutations.get("results")
+    if not isinstance(results, list):
+        errors.append("mutations.results must be a JSON array")
+        results = []
     for r in results:
-        if isinstance(r, dict) and r.get("result") not in MUTATION_RESULTS:
+        if not isinstance(r, dict):
+            errors.append("mutations.results entries must be JSON objects")
+            continue
+        if r.get("result") not in MUTATION_RESULTS:
             errors.append(f"mutations.results {r.get('id')}: result invalid {r.get('result')!r}")
-        if isinstance(r, dict) and r.get("prototype_status") not in MUTATION_PROTOTYPE_STATES:
+        if r.get("prototype_status") not in MUTATION_PROTOTYPE_STATES:
             errors.append(f"mutations.results {r.get('id')}: prototype_status invalid {r.get('prototype_status')!r}")
     killed = sum(1 for r in results if isinstance(r, dict) and r.get("result") == "KILLED")
     survived = sum(1 for r in results if isinstance(r, dict) and r.get("result") == "SURVIVED")
@@ -151,15 +195,38 @@ def validate_report(data):
     total_sampled = mutations.get("total_sampled")
     if _is_num(total_sampled) and total_sampled:
         _close(errors, "mutations.kill_rate_of_sampled_pct", mutations.get("kill_rate_of_sampled_pct"), killed / total_sampled * 100)
-    for f in data.get("findings") or []:
-        if isinstance(f, dict) and not (isinstance(f.get("fixture_needed"), str) and f["fixture_needed"].strip()):
+    if _is_num(total_sampled) and results and total_sampled != len(results):
+        errors.append(f"mutations.total_sampled {total_sampled} != results count {len(results)}")
+    for f in _section(errors, data, "findings", list):
+        if not isinstance(f, dict):
+            errors.append("findings entries must be JSON objects")
+        elif not (isinstance(f.get("fixture_needed"), str) and f["fixture_needed"].strip()):
             errors.append(f"findings {f.get('id')}: fixture_needed must be a non-empty string")
-    for s in data.get("suggestions") or []:
-        if isinstance(s, dict) and s.get("prototype_status") not in SUGGESTION_PROTOTYPE_STATES:
+    for s in _section(errors, data, "suggestions", list):
+        if not isinstance(s, dict):
+            errors.append("suggestions entries must be JSON objects")
+        elif s.get("prototype_status") not in SUGGESTION_PROTOTYPE_STATES:
             errors.append(f"suggestions {s.get('title')!r}: prototype_status invalid {s.get('prototype_status')!r}")
-    for h in data.get("history") or []:
+    for h in _section(errors, data, "history", list):
         if not isinstance(h, dict):
+            errors.append("history entries must be JSON objects")
             continue
+        _check_counts(errors, f"history[{h.get('audit_sequence')}]", h,
+                      ("tests_total_defined", "tests_executed",
+                       "tests_passed", "tests_failed", "tests_skipped",
+                       "mutations_total", "mutations_killed",
+                       "mutations_survived"))
+        for field in ("commit_app", "commit_tests"):
+            value = h.get(field)
+            if value is not None and not (isinstance(value, str)
+                                          and HASH_RE.match(value)):
+                errors.append(f"history[{h.get('audit_sequence')}].{field} "
+                              f"must be a full 40-char hash or null, "
+                              f"got {value!r}")
+        for field in ("verdict_overall", "verdict_app_only"):
+            if h.get(field) is not None and h.get(field) not in VERDICT_LABELS:
+                errors.append(f"history[{h.get('audit_sequence')}].{field} "
+                              f"invalid {h.get(field)!r}")
         if h.get("snapshot_kind") not in SNAPSHOT_KINDS:
             errors.append(f"history seq {h.get('audit_sequence')}: snapshot_kind invalid {h.get('snapshot_kind')!r}")
         hp, he, hd = h.get("tests_passed"), h.get("tests_executed"), h.get("tests_total_defined")
@@ -173,9 +240,13 @@ def validate_report(data):
         ht = h.get("mutations_total")
         if _is_num(hk) and _is_num(ht) and ht:
             _close(errors, f"history[{h.get('audit_sequence')}].kill_rate_of_sampled_pct", h.get("kill_rate_of_sampled_pct"), hk / ht * 100)
-    for c in data.get("checkpoints") or []:
+    for c in _section(errors, data, "checkpoints", list):
         if not isinstance(c, dict):
+            errors.append("checkpoints entries must be JSON objects")
             continue
+        if c.get("result") not in ("PASS", "FAIL", "PENDING"):
+            errors.append(f"checkpoints {c.get('gate')}: result invalid "
+                          f"{c.get('result')!r}")
         sess = c.get("reviewer_session")
         if sess is None:
             if c.get("result") != "PENDING":
@@ -187,8 +258,11 @@ def validate_report(data):
         else:
             errors.append(f"checkpoints {c.get('gate')}: reviewer_session format invalid {sess!r}, want sha256 plus 12 hex or null while PENDING")
     for trail, s in _walk_strings(data):
-        if any(prefix in s for prefix in ABS_PREFIXES):
+        if ABS_PATH_RE.search(s):
             errors.append(f"absolute local path at {trail}: {s[:60]}")
+        if SESSION_RAW_ANYWHERE_RE.search(s):
+            errors.append(f"raw session id at {trail}, redact to "
+                          f"sha256 short form")
     return errors
 
 
@@ -204,22 +278,30 @@ def validate_md_dir(md_dir):
         elif p.stat().st_size == 0:
             errors.append(f"empty md file: {name}")
     summaries = md_dir / "summaries.md"
-    if summaries.is_file() and "json/report.json wins" not in summaries.read_text().lower():
+    if summaries.is_file() and "json/report.json wins" not in summaries.read_text(errors="ignore").lower():
         errors.append("summaries.md must carry the json-wins sentence naming json/report.json")
     for p in sorted(md_dir.glob("*.md")):
         text = p.read_text(errors="ignore")
-        for prefix in ABS_PREFIXES:
-            if prefix in text:
-                errors.append(f"absolute local path prefix {prefix} in {p.name}")
-                break
+        if ABS_PATH_RE.search(text):
+            errors.append(f"absolute local path in {p.name}")
+        if SESSION_RAW_ANYWHERE_RE.search(text):
+            errors.append(f"raw session id in {p.name}, redact to "
+                          f"sha256 short form")
     return errors
 
 
 def _refuse_nonempty(out, force, label):
     out = Path(out)
+    if out.exists() and not out.is_dir():
+        return [f"{label} output exists and is not a directory: {out}"]
     if out.exists() and any(out.iterdir()) and not force:
         return [f"{label} output exists and is non-empty; pass --force to overwrite: {out}"]
     return []
+
+
+def _copy_unless_same(src, dst):
+    if Path(src).resolve() != Path(dst).resolve():
+        shutil.copyfile(src, dst)
 
 
 def scaffold(out, force=False):
@@ -230,9 +312,8 @@ def scaffold(out, force=False):
     (out / "mds").mkdir(parents=True, exist_ok=True)
     (out / "json").mkdir(parents=True, exist_ok=True)
     for name in EXPECTED_MD_FILES:
-        src = TEMPLATE_MD_DIR / name
-        shutil.copyfile(src, out / "mds" / name)
-    shutil.copyfile(SKELETON_JSON, out / "json" / "report.json")
+        _copy_unless_same(TEMPLATE_MD_DIR / name, out / "mds" / name)
+    _copy_unless_same(SKELETON_JSON, out / "json" / "report.json")
     return []
 
 
@@ -249,9 +330,14 @@ def pack(md_dir, json_file, out, force=False):
     out = Path(out)
     (out / "mds").mkdir(parents=True, exist_ok=True)
     (out / "json").mkdir(parents=True, exist_ok=True)
+    if force:
+        # A forced re-pack must not leave stale section files behind.
+        for stale in (out / "mds").glob("*.md"):
+            if stale.name not in EXPECTED_MD_FILES:
+                stale.unlink()
     for name in EXPECTED_MD_FILES:
-        shutil.copyfile(Path(md_dir) / name, out / "mds" / name)
-    shutil.copyfile(json_file, out / "json" / "report.json")
+        _copy_unless_same(Path(md_dir) / name, out / "mds" / name)
+    _copy_unless_same(json_file, out / "json" / "report.json")
     return []
 
 
