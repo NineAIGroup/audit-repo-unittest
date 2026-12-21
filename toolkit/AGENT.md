@@ -476,7 +476,7 @@ when they differ: the headline label under the counting rule stated
 in the report, and the app-only label beside it. Each label gets its
 own basis sentence tied to recomputed numbers. Never copy a label or
 a score from another snapshot. A justification that belongs to an
-earlier enhanced run stays on that run history row.
+earlier expanded run stays on that run history row.
 
 ### Delivery options
 
