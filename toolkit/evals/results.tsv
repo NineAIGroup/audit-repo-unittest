@@ -1,0 +1,2 @@
+date	toolkit_commit	sample	rubric_score	blind_reviewer_session	verdict	notes
+2026-12-21	6a21e4df3cfc8173063b5a82b09c8a579e5bab9d	calc	8/8	sha256:5a3922c37bf4	PASS	Blind audit: 3 baseline runs 3 passed, mutations 2 killed 1 survived, prototype proven and excluded from scoring, verdict Useful with important gaps. Same-vendor reviewer.

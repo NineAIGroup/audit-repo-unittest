@@ -1,1 +1,37 @@
-{"_comment":"Copy this file, edit every value, run: python3 scripts/mutation_runner.py your-config.json . Requires Python 3.8+. sandbox must be a disposable copy, never the original repo. command is the test command as an argv list, run inside sandbox. env sets isolated values (point HOME and any state dirs at throwaway folders). Credential-looking env vars are stripped by default; allow_env names exceptions. Each mutation: old must occur exactly once in file (UTF-8 text), new replaces it for one test run, then the file is restored.","allow_env":[],"command":["npm","test"],"env":{"HOME":"/absolute/path/to/audit-work/fake-home","TMPDIR":"/absolute/path/to/audit-work/tmp"},"log_dir":"/absolute/path/to/audit-work/logs/mutations","mutations":[{"behaviour":"Already-processed items are skipped","file":"src/poll.ts","id":"M01","mutation":"disable the already-processed skip check","new":"if (false) continue;","old":"if (alreadyProcessed.has(item.id)) continue;"},{"behaviour":"Excluded statuses never queue work","file":"src/poll.ts","id":"M02","mutation":"remove Canceled from the exclusion list","new":"\"Done\", \"Duplicate\"","old":"\"Done\", \"Canceled\", \"Duplicate\""}],"sandbox":"/absolute/path/to/audit-work/sandbox","timeout_seconds":600,"unset_env_prefixes":["MYAPP_"]}
+{
+  "_comment": "Copy this file, edit every value, run: python3 scripts/mutation_runner.py your-config.json. Requires Python 3.8+. sandbox must be a disposable copy, never the original repo. command is the test command as an argv list, run inside sandbox. env sets isolated values (point HOME and any state dirs at throwaway folders). Runner defaults add PYTHONDONTWRITEBYTECODE=1 and a fresh PYTHONPYCACHEPREFIX under both; config env wins over those defaults, which win over inherited env. Credential-looking env vars are stripped by default; allow_env names exceptions. Optional test_exclude_paths lists sandbox-relative paths appended as --ignore entries for pytest commands; set it when prototype tests sit in the suite but must not score the project. Each mutation: old must occur exactly once in file (UTF-8 text), new replaces it for one test run, then the file is restored. Equal-size mutants emit a WARN line into warnings.txt in log_dir.",
+  "allow_env": [],
+  "command": [
+    "npm",
+    "test"
+  ],
+  "env": {
+    "HOME": "/absolute/path/to/audit-work/fake-home",
+    "TMPDIR": "/absolute/path/to/audit-work/tmp"
+  },
+  "log_dir": "/absolute/path/to/audit-work/logs/mutations",
+  "mutations": [
+    {
+      "behaviour": "Already-processed items are skipped",
+      "file": "src/poll.ts",
+      "id": "M01",
+      "mutation": "disable the already-processed skip check",
+      "new": "if (false) continue;",
+      "old": "if (alreadyProcessed.has(item.id)) continue;"
+    },
+    {
+      "behaviour": "Excluded statuses never queue work",
+      "file": "src/poll.ts",
+      "id": "M02",
+      "mutation": "remove Canceled from the exclusion list",
+      "new": "\"Done\", \"Duplicate\"",
+      "old": "\"Done\", \"Canceled\", \"Duplicate\""
+    }
+  ],
+  "sandbox": "/absolute/path/to/audit-work/sandbox",
+  "test_exclude_paths": [],
+  "timeout_seconds": 600,
+  "unset_env_prefixes": [
+    "MYAPP_"
+  ]
+}

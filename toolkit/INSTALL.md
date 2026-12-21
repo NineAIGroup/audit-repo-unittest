@@ -6,7 +6,7 @@ agent harness, and only after review.
 
 ## What you actually need
 
-Four pstack skills carry this method:
+Embedded copies of the nine files below now ship inside this toolkit under skills/, so installation is optional reading only. If you install upstream anyway, review before run rules below apply in full. Four skills carry the workflow method:
 
 - `interrogate`: adversarial review, findings proven by runs.
 - `tdd`: what a good regression test looks like.
@@ -105,11 +105,36 @@ Not needed: auditing tests, borrowing the Explore to Follow-up lifecycle,
 writing a report. This toolkit's `AGENT.md` already encodes the lifecycle.
 
 Needed only when: the project already uses OpenSpec and the user wants
-changes tracked there, or the user explicitly asks to set it up. Then
-install the CLI from the official repo, review it like any other tool,
-and initialise it only in a project the user owns and named. Never run
-`openspec init` inside a repo you are merely auditing. That modifies the
-project and breaks the audit boundary.
+changes tracked there, or the user explicitly asks to set it up. Audit
+work itself never needs the CLI. The lifecycle cycles in AGENT.md carry
+the method without it.
+
+When the CLI is wanted, build it locally from a vendored clone. The
+official one-liners (a download piped into a shell, a global package
+install, a system package manager install) break this toolkit reject
+criteria and never run under it. The local route:
+
+1. Clone the official repository with --no-checkout into a vendor folder
+   outside any project you are auditing. Record the full commit hash.
+2. Check out that exact hash. Read package.json scripts and the build
+   script end to end before anything executes. Reject any route that
+   copies secrets, pipes a download into a shell, installs system
+   services, or edits shell startup files.
+3. Install dependencies locally inside the vendor folder with lifecycle
+   scripts ignored, then run the one reviewed build script by hand.
+4. Invoke the CLI by absolute path to the vendored binary. Record the
+   CLI version it prints. A different openspec on PATH is a shadow
+   risk: never call it bare when a pin exists.
+5. Initialise only inside a disposable sandbox copy of a project the
+   user owns and named, after manifest proof. Initialise never runs in
+   a repo you are merely auditing unless that repo is the sandbox copy.
+   Files init adds go on an explained-diff allowlist checked at the
+   setup gate. Anything outside the allowlist fails the gate.
+
+Fallback: if review rejects a vendored skill or the local build fails,
+proceed with the remaining embedded skills plus the AGENT.md appendix
+rules, or with the lifecycle as method only. Note the fallback in the
+report. Never escalate to a global install to unblock an audit.
 
 ## No-install fallback
 

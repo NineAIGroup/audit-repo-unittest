@@ -10,7 +10,7 @@ toolkit was distilled from.
 
 1. Read `AGENT.md`. It is the full playbook. Follow it end to end.
 2. Read `INSTALL.md` only if you want the underlying skills installed.
-   Installation is optional. `AGENT.md` contains a no-install fallback with
+   Skills are embedded in skills/ (see skills/SOURCES.md there) and need no installation. `AGENT.md` contains a no-install fallback with
    the essential rules inline, so the method works without installing skills. You still need a shell, the project's own test toolchain, and Python 3.8+ if you use the mutation runner script (a manual mutation method is in AGENT.md if you have no Python).
 3. Copy `templates/` into your experiment folder and fill them in as you go.
 4. Read `EXAMPLE-adpc-muse.md` for one real run: what the evidence looked
@@ -28,7 +28,7 @@ not a test framework. The principles this toolkit uses:
 - Write plainly. Lead with the result. Cut filler.
 - Prefer no test over a bad test.
 
-Four pstack skills carry this method. `interrogate` is adversarial review:
+Nine embedded pstack files carry this method: four skills plus five principle skills. See skills/SOURCES.md for the pinned commit, licence, and per-file adaptations. `interrogate` is adversarial review:
 try to break the thing and prove each finding with a run. `tdd` defines a
 good regression test: encodes intended behaviour, fails before, passes
 after, narrowest executable check. `show-me-your-work` keeps one append-only
@@ -60,8 +60,13 @@ against the original code.
 
 State these in every report. Do not claim generality the evidence lacks.
 
-- Trialled once, on one TypeScript/Node project with Vitest, 18 tests,
-  12 mutations. Other languages and frameworks are untested by this toolkit.
+- First trialled on one TypeScript/Node project with Vitest, 18 tests,
+  12 mutations. Since then also run on Python 3.11 with pytest and Flask
+  (13 mutations, embedded-skill audit). Other languages and frameworks
+  stay untested by this toolkit unless a run record says otherwise.
+- Bytecode lesson from the Python run: a shared pycache prefix plus an
+  equal-size swap mutant produced a false verdict from stale bytecode.
+  The runner now defaults bytecode protections on. See AGENT.md.
 - Mutation selection is judgement. A killed mutation proves that one break
   is caught. It does not prove the behaviour is fully guarded.
 - The verdict scale has judgement at the boundaries. Report the numbers
