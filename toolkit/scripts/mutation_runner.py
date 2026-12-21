@@ -75,6 +75,68 @@ def build_env(cfg, fresh_pycache_prefix=None):
     return env
 
 
+def prototype_warnings(sandbox, command, exclude_paths):
+    """Warn about prototype tests that could contaminate scoring.
+
+    Two checks, both against the original config command (never the
+    effective command with appended --ignore entries, which would
+    false-positive on the intended exclusion workflow):
+    - prototype test files collected from the sandbox that are not
+      covered by test_exclude_paths (an unrelated exclusion must not
+      silence this scan);
+    - the test command itself naming a prototype-like path that is
+      not excluded.
+    """
+    if not any("pytest" in part for part in command):
+        return []
+    excluded = []
+    for entry in exclude_paths or []:
+        path = Path(entry)
+        if path.is_absolute():
+            try:
+                path = path.relative_to(sandbox)
+            except ValueError:
+                continue
+        excluded.append(path)
+
+    def is_excluded(rel_path):
+        return any(rel_path == ex or ex in rel_path.parents
+                   for ex in excluded)
+
+    warnings = []
+    hits = []
+    for pattern in ("test_*prototype*.py", "*prototype*test*.py"):
+        for hit in sandbox.rglob(pattern):
+            if any(part in hit.parts
+                   for part in (".venv", "node_modules", "__pycache__")):
+                continue
+            rel = hit.relative_to(sandbox)
+            if not is_excluded(rel):
+                hits.append(rel)
+    if hits:
+        warnings.append(
+            "collected prototype test files not covered by "
+            "test_exclude_paths: "
+            + ", ".join(str(h) for h in sorted(hits)[:5]))
+    named = []
+    for part in command:
+        if "prototype" not in part or part.startswith("--ignore"):
+            continue
+        candidate = Path(part.split("::")[0])
+        if candidate.is_absolute():
+            try:
+                candidate = candidate.relative_to(sandbox)
+            except ValueError:
+                pass
+        if not is_excluded(candidate):
+            named.append(part)
+    if named:
+        warnings.append(
+            "test command names a prototype-like path; scoring may be "
+            "contaminated by prototype tests")
+    return warnings
+
+
 def run_command(command, sandbox, env, timeout_seconds=600):
     start = time.time()
     try:
@@ -128,17 +190,9 @@ def main() -> int:
     is_pytest = any("pytest" in part for part in effective_command)
     if exclude_paths and is_pytest:
         effective_command += [f"--ignore={p}" for p in exclude_paths]
-    if is_pytest and not exclude_paths:
-        hits = []
-        for pattern in ("test_*prototype*.py", "*prototype*test*.py"):
-            for hit in sandbox.rglob(pattern):
-                if any(part in hit.parts for part in (".venv", "node_modules", "__pycache__")):
-                    continue
-                hits.append(hit)
-        if hits:
-            warn("collected prototype test files found without test_exclude_paths: " + ", ".join(str(h.relative_to(sandbox)) for h in sorted(hits)[:5]))
-    if is_pytest and any("prototype" in part for part in effective_command[:3]):
-        warn("test command names a prototype-like path; scoring may be contaminated by prototype tests")
+    for message in prototype_warnings(sandbox, cfg["command"],
+                                      exclude_paths):
+        warn(message)
     code, log, secs, timed_out = run_command(effective_command, sandbox, env, cfg.get("timeout_seconds", 600))
     (log_dir / "baseline-sanity.log").write_text(log)
     if timed_out or code != 0:

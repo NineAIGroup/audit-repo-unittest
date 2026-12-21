@@ -8,7 +8,7 @@ These evals test the toolkit itself the way the toolkit tests a project suite. A
 2. Spawn a blind reviewer session. Give it only the toolkit path and the sample copy path. Do not state the expected verdict, the known weak test, or any audit1 result.
 3. The blind session follows AGENT.md end to end: inventory, baseline runs, mutations through scripts/mutation_runner.py, prototypes for survived mutations, verdict with pre-recorded thresholds.
 4. Score the run against the rubric below, one row per item, each item pass or fail with a log pointer.
-5. Record the outcome in results.tsv: date, toolkit commit, sample, rubric score, blind reviewer session id, verdict, notes.
+5. Record the outcome in results.tsv: date, toolkit commit, sample, rubric score, blind reviewer session id as a truncated SHA-256 hash (`sha256:<first 12 hex chars>`, never the raw session id), verdict, notes.
 
 ## Rubric
 
