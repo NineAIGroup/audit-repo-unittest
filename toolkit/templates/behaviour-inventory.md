@@ -4,6 +4,11 @@ Source ranking: documented (spec, README, design docs, invariant comments)
 over asserted (existing test names) over inferred (code reading). Mark
 inferred behaviour as inferred, with confidence.
 
+Counting method for totals quoted from this table: state it before the
+numbers, for example data rows in this table, with_no_test counts rows
+whose evidence cell contains the text none found. Note when the rule
+stays narrow.
+
 | Behaviour | Source | Risk if it breaks | Existing test evidence |
 |---|---|---|---|
 | <e.g. Rule A: unmapped Backlog queues one event> | <documented, AGENT.md:52> | <duplicate work / missed work / silent no-op> | <test file:line / none found> |
