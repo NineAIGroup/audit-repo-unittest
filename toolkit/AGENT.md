@@ -432,7 +432,15 @@ Distinguish "this behaviour is unguarded" from "this behaviour is
 currently broken". A survived mutation proves the first, never the
 second.
 
-Write the report from `templates/report-template.md`, in the user's
+Write the report from the deliverable structure for full audits:
+mds/ section files from templates/unittest-audit-report/mds plus
+json/report.json, validated with scripts/report_pack.py. Short
+reports may use templates/report-template.md as a single file instead.
+Run report_pack validate, with --md-dir on the packed mds, at the end
+of this phase, before CP-D. Design rationale, field traceability, and
+fill rules live in report-deliverable-design.md at the toolkit root.
+Json is the single numeric source of truth. Md files repeat numbers
+for reading and carry a json-wins line in toc.md and summaries.md.
 language, plain style.
 
 Verdict scale. State the numbers behind it. Boundaries are judgement.

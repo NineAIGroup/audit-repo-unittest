@@ -1,6 +1,8 @@
 # <project> unit test audit report
 
 Date: <date>. Target: <repo copy at commit>. Method: toolkit AGENT.md playbook with embedded pstack skills. Playbook: toolkit/AGENT.md.
+
+Pointer: full audits write the unittest-audit-report structure instead of this single file. See report-deliverable-design.md at the toolkit root and scaffold with scripts/report_pack.py. This template remains for short single-file reports.
 Delivery format: <language, point form or prose, simple wording or full, indicative score on request or not>.
 
 Delivery checklist, all six required before handback: verdict first, key numbers, top gaps, top suggestions, limits, confirmation the original repo stayed unmodified.
