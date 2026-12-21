@@ -76,3 +76,22 @@ State these in every report. Do not claim generality the evidence lacks.
 - Coverage percentage is supporting evidence only. Never install coverage
   tooling just to get a number, and never let a high percentage override a
   survived mutation.
+
+## Report deliverable format
+
+Full audits land as a folder with two halves:
+
+    unittest-audit-report/
+        mds/            human reading path, 13 section files
+        json/report.json  machine half, single numeric source
+
+Scaffold with scripts/report_pack.py scaffold, fill from audit evidence,
+then validate with scripts/report_pack.py validate REPORT --md-dir mds before
+the deliverable checkpoint. Pack an existing md dir plus json with the pack
+subcommand. Design rationale, field traceability to stakeholder questions,
+formulas, null policy, and the worked example provenance live in
+report-deliverable-design.md. The JSON Schema contract for dashboard builders
+is templates/report.schema.json. A stripped skeleton sits at
+templates/report-skeleton.json and a filled worked example at
+templates/examples/report.json. Short reports may still use the single-file
+templates/report-template.md.
