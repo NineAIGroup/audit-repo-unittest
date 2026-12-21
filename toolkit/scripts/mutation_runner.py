@@ -33,6 +33,8 @@ exceptions in "allow_env". "env" in the config sets explicit values such
 as an isolated HOME. This is name-based stripping, not an allowlist:
 other variables pass through, so check what your tests read.
 
+Bytecode protections are on by default: PYTHONDONTWRITEBYTECODE=1 and a fresh PYTHONPYCACHEPREFIX created once per invocation override inherited values, while config env still wins over both. This stops stale bytecode from masking an equal-size mutant. Equal-size mutants also emit a WARN line (see warnings.txt in log_dir). Optional config key test_exclude_paths appends --ignore entries for pytest commands.
+
 Timeout kills the test command process; grandchildren it spawned may
 survive. Check for stray processes after a TIMEOUT row.
 """
@@ -41,6 +43,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -53,7 +56,7 @@ SECRET_HINTS = ("KEY", "TOKEN", "SECRET", "PASSWORD", "PASSWD", "AUTH",
                 "CREDENTIAL", "SESSION", "COOKIE")
 
 
-def build_env(cfg):
+def build_env(cfg, fresh_pycache_prefix=None):
     env = dict(os.environ)
     allow = set(cfg.get("allow_env", []))
     for key in list(env):
@@ -63,16 +66,21 @@ def build_env(cfg):
             env.pop(key)
         elif any(key.startswith(p) for p in cfg.get("unset_env_prefixes", [])):
             env.pop(key)
-    env.update(cfg.get("env", {}))
+    cfg_env = cfg.get("env", {})
+    if "PYTHONDONTWRITEBYTECODE" not in cfg_env:
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if fresh_pycache_prefix and "PYTHONPYCACHEPREFIX" not in cfg_env:
+        env["PYTHONPYCACHEPREFIX"] = fresh_pycache_prefix
+    env.update(cfg_env)
     return env
 
 
-def run_command(cfg, sandbox, env):
+def run_command(command, sandbox, env, timeout_seconds=600):
     start = time.time()
     try:
-        proc = subprocess.run(cfg["command"], cwd=sandbox, env=env,
+        proc = subprocess.run(command, cwd=sandbox, env=env,
                               capture_output=True, text=True,
-                              timeout=cfg.get("timeout_seconds", 600))
+                              timeout=timeout_seconds)
         return proc.returncode, proc.stdout + proc.stderr, round(time.time() - start, 1), False
     except OSError as exc:
         # Binary not found, not executable, cwd gone: infra, not a test
@@ -99,7 +107,14 @@ def main() -> int:
         return 2
     log_dir = Path(cfg.get("log_dir", sandbox.parent / "mutation-logs"))
     log_dir.mkdir(parents=True, exist_ok=True)
-    env = build_env(cfg)
+    fresh_pycache_prefix = tempfile.mkdtemp(prefix="mutation-pycache-")
+    warnings_path = log_dir / "warnings.txt"
+    warnings_path.write_text("")
+    def warn(message):
+        print(f"WARN: {message}")
+        with open(warnings_path, "a") as wh:
+            wh.write(message + chr(10))
+    env = build_env(cfg, fresh_pycache_prefix)
     header = "id\tbehaviour\tmutation\tresult\texit\tseconds\tcommand\tfailing_tests\n"
 
     def write_summary(rows):
@@ -108,14 +123,30 @@ def main() -> int:
             for row in rows:
                 fh.write("\t".join(str(c).replace("\t", " ") for c in row) + "\n")
 
-    code, log, secs, timed_out = run_command(cfg, sandbox, env)
+    effective_command = list(cfg["command"])
+    exclude_paths = cfg.get("test_exclude_paths") or []
+    is_pytest = any("pytest" in part for part in effective_command)
+    if exclude_paths and is_pytest:
+        effective_command += [f"--ignore={p}" for p in exclude_paths]
+    if is_pytest and not exclude_paths:
+        hits = []
+        for pattern in ("test_*prototype*.py", "*prototype*test*.py"):
+            for hit in sandbox.rglob(pattern):
+                if any(part in hit.parts for part in (".venv", "node_modules", "__pycache__")):
+                    continue
+                hits.append(hit)
+        if hits:
+            warn("collected prototype test files found without test_exclude_paths: " + ", ".join(str(h.relative_to(sandbox)) for h in sorted(hits)[:5]))
+    if is_pytest and any("prototype" in part for part in effective_command[:3]):
+        warn("test command names a prototype-like path; scoring may be contaminated by prototype tests")
+    code, log, secs, timed_out = run_command(effective_command, sandbox, env, cfg.get("timeout_seconds", 600))
     (log_dir / "baseline-sanity.log").write_text(log)
     if timed_out or code != 0:
         print(f"BASELINE INFRA-ERROR exit={code} timeout={timed_out}; "
               "fix the test command or sandbox first", file=sys.stderr)
         write_summary([["baseline", "unmutated sanity run", "none",
                         "INFRA-ERROR", code, secs,
-                        " ".join(cfg["command"]), ""]])
+                        " ".join(effective_command), ""]])
         return 1
     print(f"baseline sanity ok ({secs}s)")
 
@@ -133,13 +164,16 @@ def main() -> int:
                   f"{mut['file']}, need exactly 1", file=sys.stderr)
             rows.append([mut["id"], mut.get("behaviour", ""),
                          mut.get("mutation", ""), "INFRA-ERROR", "", "",
-                         " ".join(cfg["command"]),
+                         " ".join(effective_command),
                          f"pattern count {count}"])
             write_summary(rows)
             continue
-        target.write_text(original.replace(mut["old"], mut["new"]))
+        mutated = original.replace(mut["old"], mut["new"])
+        if len(mutated.encode("utf-8")) == len(original.encode("utf-8")):
+            warn(f"{mut['id']}: equal-size mutant, file byte length unchanged; stale bytecode could mask execution if protections were off")
+        target.write_text(mutated)
         try:
-            code, log, secs, timed_out = run_command(cfg, sandbox, env)
+            code, log, secs, timed_out = run_command(effective_command, sandbox, env, cfg.get("timeout_seconds", 600))
         finally:
             target.write_text(original)
         (log_dir / f"{mut['id']}.log").write_text(log)
@@ -156,7 +190,7 @@ def main() -> int:
         failed = re.findall(r"^\s*[×✗]\s*(.+)$", log, re.M)
         rows.append([mut["id"], mut.get("behaviour", ""),
                      mut.get("mutation", mut["file"] + ": " + mut["old"][:60]),
-                     verdict, code, secs, " ".join(cfg["command"]),
+                     verdict, code, secs, " ".join(effective_command),
                      "; ".join(f.strip() for f in failed)])
         print(f"{mut['id']}\t{verdict}\texit={code}\t{secs}s")
         for name in failed:
