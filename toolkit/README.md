@@ -79,19 +79,33 @@ State these in every report. Do not claim generality the evidence lacks.
 
 ## Report deliverable format
 
-Full audits land as a folder with two halves:
+Full audits land as a split folder (v2, default):
 
     unittest-audit-report/
-        mds/            human reading path, 13 section files
-        json/report.json  machine half, single numeric source
+        README.md                 entry page: dashboard + start-here links
+        mds/                      human reading path, 13 section files, linkable toc
+        json/raw.json             full raw record (schema 1.0)
+        json/audit-summary.json   auditor decision record (audit-summary/1.0)
+                                  with a flat typed dashboard for ELK/tables
 
-Scaffold with scripts/report_pack.py scaffold, fill from audit evidence,
-then validate with scripts/report_pack.py validate REPORT --md-dir mds before
-the deliverable checkpoint. Pack an existing md dir plus json with the pack
-subcommand. Design rationale, field traceability to stakeholder questions,
-formulas, null policy, and the worked example provenance live in
-report-deliverable-design.md. The JSON Schema contract for dashboard builders
-is templates/report.schema.json. A stripped skeleton sits at
-templates/report-skeleton.json and a filled worked example at
-templates/examples/report.json. Short reports may still use the single-file
-templates/report-template.md.
+On conflict, audit-summary.json wins for decision numbers and
+raw.json wins for raw evidence. Scaffold, fill, then validate the
+whole folder before the deliverable checkpoint:
+
+    scripts/report_pack.py scaffold --out unittest-audit-report
+    scripts/report_pack.py validate unittest-audit-report
+    scripts/report_pack.py pack --md-dir mds --json raw.json \
+        --summary audit-summary.json --readme README.md --out unittest-audit-report
+
+Legacy single-file deliverables (mds/ + json/report.json) still
+validate and pack: omit --summary/--readme when packing, or validate
+the json file directly with optional --md-dir. Design rationale,
+scoring model, gate table, dashboard rules, and worked example
+provenance live in report-deliverable-design.md. JSON Schema
+contracts: templates/report.schema.json (raw) and
+templates/audit-summary.schema.json. Skeletons:
+templates/report-skeleton.json and
+templates/audit-summary-skeleton.json. Worked examples:
+templates/examples/raw.json + audit-summary.json (split) and
+templates/examples/report.json (legacy). Short reports may still use
+the single-file templates/report-template.md.

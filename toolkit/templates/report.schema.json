@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "unittest-audit-report/1.0",
-  "title": "Unit test audit report",
-  "description": "Machine half of the unittest-audit-report deliverable. Human half lives in mds/ beside this file in json/. Json is the single numeric source of truth.",
+  "$id": "unittest-audit-report-raw/1.0",
+  "title": "Unit test audit raw record",
+  "description": "Raw evidence half of the split unittest-audit-report deliverable (json/raw.json). Decision numbers live in audit-summary.json (audit-summary/1.0). Legacy single-file json/report.json uses this same schema. Optional revision object records a report-format revision of an earlier deliverable.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version","generated_at","repo","audit_sequence","snapshot_kind","audit","verdict","metrics","coverage","test_quality","mutations","findings","owner_decisions","suggestions","inventory_summary","history","pstack_skills","openspec","agent_communication","checkpoints","same_vendor_reviewer_caveat","limits","evidence_index"],
@@ -35,7 +35,9 @@
     "checkpoints": {"type": "array", "items": {"$ref": "#/$defs/checkpoint"}},
     "same_vendor_reviewer_caveat": {"type": ["string","null"]},
     "limits": {"type": "array", "items": {"type": "string"}},
-    "evidence_index": {"type": "array", "items": {"$ref": "#/$defs/evidence_entry"}}
+    "evidence_index": {"type": "array", "items": {"$ref": "#/$defs/evidence_entry"}},
+    "revision": {"type": "object", "additionalProperties": true, "description": "Optional report-format revision record (generic; nin851_revision is the legacy alias)."},
+    "nin851_revision": {"type": "object", "additionalProperties": true, "deprecated": true, "description": "Legacy alias of revision in the original split deliverable."}
   },
   "$defs": {
     "module_coverage": {"type": "object", "additionalProperties": false, "required": ["path","statements","missed","pct","missed_lines"], "properties": {"path": {"type": ["string","null"]}, "statements": {"type": ["integer","null"]}, "missed": {"type": ["integer","null"]}, "pct": {"type": ["number","null"]}, "missed_lines": {"type": "array", "items": {"type": "integer"}}}},
