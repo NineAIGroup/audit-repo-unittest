@@ -1,0 +1,704 @@
+{
+  "schema_version": "audit-summary/1.0",
+  "snapshot": {
+    "repo": "NineAIGroup/atcp-poc_python311",
+    "commit": "881a8a4cbb2af41886a6a24519b94d51c1194e7d",
+    "audit_id": "NIN-849",
+    "review_issue": "NIN-851",
+    "audit_sequence": 1,
+    "snapshot_kind": "ORIGINAL",
+    "generated_at": "2026-12-23T04:18:14Z",
+    "report_date": "2026-12-23",
+    "python_used": "3.12.3",
+    "python_target": "3.11"
+  },
+  "verdict": {
+    "label": "Useful with important gaps",
+    "label_app_only": "Strong",
+    "overall_score_100": 80,
+    "overall_score_10": 8.0,
+    "score_model_id": "nin851-auditor-score/1.0",
+    "score_is_retrospective": true,
+    "score_status": "provisional_retrospective_index",
+    "score_is_gate_basis": false,
+    "supersedes_unofficial_indicative_10": 8.5,
+    "suite_quality_score_100": 85.6,
+    "suite_quality_points": "77/90",
+    "gate_readiness_status": "not_ready",
+    "primary_basis": "Verdict label from pre-registered thresholds is primary; the numeric score is a provisional retrospective decision aid, not a gate basis and not a relabeling."
+  },
+  "score_derivation": {
+    "formula": "sum(category points) / sum(category weights) * 100",
+    "suite_quality_formula": "sum(points of baseline_stability, mutation_guarding, coverage, test_quality, maintainability_warnings) / 90 * 100 = 77/90 = 85.6",
+    "category_status_thresholds": {
+      "pass_min_pct": 80,
+      "warn_min_pct": 50
+    },
+    "overall_bands": [
+      {
+        "min": 90,
+        "label": "Strong"
+      },
+      {
+        "min": 75,
+        "label": "Useful with important gaps"
+      },
+      {
+        "min": 60,
+        "label": "Weak"
+      },
+      {
+        "min": 0,
+        "label": "Decorative or No tests (label rules decide)"
+      }
+    ],
+    "cap_rules": [
+      "Any open P0 finding caps gate readiness at not_ready regardless of total score.",
+      "Any gate-critical category below 50% caps gate readiness at not_ready regardless of total score.",
+      "Missing CI workflow caps gate readiness at not_ready regardless of total score."
+    ],
+    "single_count_ledger": [
+      {
+        "fact": "Python 3.11 not run",
+        "deducted_in": "baseline_stability"
+      },
+      {
+        "fact": "1,342 warnings per run",
+        "deducted_in": "maintainability_warnings"
+      },
+      {
+        "fact": "F1 missing CI/.coveragerc/.env.example files",
+        "deducted_in": "documentation_gate_honesty"
+      },
+      {
+        "fact": "F3 coverage denominator, excluded lines, branch coverage unstated",
+        "deducted_in": "coverage"
+      },
+      {
+        "fact": "Mutation sample is chosen, not random",
+        "deducted_in": "mutation_guarding"
+      },
+      {
+        "fact": "Membership assertions, grep-based assertion count, refactor tolerance unsampled",
+        "deducted_in": "test_quality"
+      }
+    ],
+    "correlation_note": "Categories share underlying evidence and are not independent confirmations; each fact is deducted in one category only (see single_count_ledger).",
+    "calibration_note": "Model nin851-auditor-score/1.0 is uncalibrated across repositories; freeze the version prospectively before using scores for cross-repo comparison.",
+    "note": "Verdict label itself comes from pre-registered thresholds recorded before execution; score is a provisional retrospective decision aid, not relabeling and not a gate basis."
+  },
+  "categories": [
+    {
+      "id": "baseline_stability",
+      "name": "Baseline stability",
+      "weight": 20,
+      "points": 19,
+      "basis": "276/276 passed, 0 failed, 0 skipped, 3/3 baseline runs exit 0, median duration 1.0s, 0 flaky runs observed",
+      "deductions": [
+        "-1: Python 3.11 (repo target) not run; only Python 3.12.3. Flakiness evidence is only 3 runs, no order/parallel variation."
+      ],
+      "evidence_refs": [
+        "raw.json:metrics",
+        "mds/verdict-and-baseline.md"
+      ],
+      "pct": 95.0,
+      "status": "pass",
+      "max_points": 20
+    },
+    {
+      "id": "mutation_guarding",
+      "name": "Mutation guarding",
+      "weight": 25,
+      "points": 23,
+      "basis": "12/12 pre-registered mutations KILLED, 0 survived, 0 infra error, 0 timeout, kill rate 100.0%",
+      "deductions": [
+        "-2: sample is 12 chosen high-risk breaks, not random; kill rate proves those breaks are caught, not full guarding of unsampled behaviours."
+      ],
+      "evidence_refs": [
+        "raw.json:mutations",
+        "mds/mutations.md"
+      ],
+      "pct": 92.0,
+      "status": "pass",
+      "max_points": 25
+    },
+    {
+      "id": "coverage",
+      "name": "Coverage",
+      "weight": 15,
+      "points": 13,
+      "basis": "515/515 app statements covered, 0 missed, 100.0% (app-only denominator)",
+      "deductions": [
+        "-2: denominator is app only; 10 excluded lines; config.py and gunicorn_config.py outside denominator; branch coverage not stated."
+      ],
+      "evidence_refs": [
+        "raw.json:coverage",
+        "mds/verdict-and-baseline.md"
+      ],
+      "pct": 86.7,
+      "status": "pass",
+      "max_points": 15
+    },
+    {
+      "id": "test_quality",
+      "name": "Test quality",
+      "weight": 20,
+      "points": 17,
+      "basis": "220 unit + 56 integration tests; exact status/error/payload assertions in core areas; 160 test functions expanded to 276 cases",
+      "deductions": [
+        "-3: some membership rather than exact-body assertions; assertion count (279) is grep-based, not semantic; internal-refactor tolerance was not sampled."
+      ],
+      "evidence_refs": [
+        "raw.json:test_quality",
+        "raw.json:inventory_summary",
+        "mds/test-quality.md"
+      ],
+      "pct": 85.0,
+      "status": "pass",
+      "max_points": 20
+    },
+    {
+      "id": "documentation_gate_honesty",
+      "name": "Documentation / gate honesty",
+      "weight": 10,
+      "points": 3,
+      "basis": "README test counts accurate (220 unit + 56 integration match collection); README gate claims do not match files present",
+      "deductions": [
+        "-7: README-claimed CI workflow, .coveragerc coverage gate and .env.example do not exist; no committed gate enforces the suite. Credit retained for accurate test counts."
+      ],
+      "evidence_refs": [
+        "raw.json:findings[F1]",
+        "mds/findings.md"
+      ],
+      "pct": 30.0,
+      "status": "fail",
+      "max_points": 10
+    },
+    {
+      "id": "maintainability_warnings",
+      "name": "Maintainability / warnings",
+      "weight": 10,
+      "points": 5,
+      "basis": "1,342 warnings per run in every baseline run, mainly json_logging datetime.utcnow deprecation on Python 3.12",
+      "deductions": [
+        "-5: 1,342 warnings per run hide new warnings and signal a future Python break; committed .DS_Store indicates weak repo hygiene."
+      ],
+      "evidence_refs": [
+        "raw.json:findings[F2]",
+        "mds/findings.md"
+      ],
+      "pct": 50.0,
+      "status": "warn",
+      "max_points": 10
+    }
+  ],
+  "dashboard": {
+    "schema_version": "audit-summary/1.0",
+    "repo": "NineAIGroup/atcp-poc_python311",
+    "commit": "881a8a4cbb2af41886a6a24519b94d51c1194e7d",
+    "audit_id": "NIN-849",
+    "audit_sequence": 1,
+    "snapshot_kind": "ORIGINAL",
+    "report_date": "2026-12-23",
+    "verdict": "Useful with important gaps",
+    "verdict_app_only": "Strong",
+    "overall_score_100": 80,
+    "overall_score_10": 8.0,
+    "suite_quality_score_100": 85.6,
+    "gate_readiness_status": "not_ready",
+    "gate_ready": false,
+    "suite_fit_to_gate": true,
+    "tests_defined": 276,
+    "tests_executed": 276,
+    "tests_passed": 276,
+    "tests_failed": 0,
+    "tests_skipped": 0,
+    "pass_rate_pct": 100.0,
+    "baseline_runs": 3,
+    "flaky_runs_observed": 0,
+    "duration_seconds_median": 1.0,
+    "warnings_per_run": 1342,
+    "coverage_pct": 100.0,
+    "coverage_statements_total": 515,
+    "coverage_statements_missed": 0,
+    "coverage_excluded_lines": 10,
+    "coverage_scope": "app-only",
+    "mutations_sampled": 12,
+    "mutations_killed": 12,
+    "mutations_survived": 0,
+    "kill_rate_pct": 100.0,
+    "behaviours_total": 9,
+    "behaviours_with_no_test": 1,
+    "findings_p0": 1,
+    "findings_p1": 2,
+    "findings_p2": 0,
+    "categories_pass": 4,
+    "categories_warn": 1,
+    "categories_fail": 1,
+    "score_baseline_stability_pct": 95.0,
+    "score_mutation_guarding_pct": 92.0,
+    "score_coverage_pct": 86.7,
+    "score_test_quality_pct": 85.0,
+    "score_documentation_gate_honesty_pct": 30.0,
+    "score_maintainability_warnings_pct": 50.0,
+    "python_used": "3.12.3",
+    "python_target": "3.11",
+    "ci_workflow_present": false,
+    "coveragerc_present": false,
+    "env_example_present": false
+  },
+  "checks": {
+    "passed": [
+      {
+        "id": "C-P1",
+        "category": "baseline_stability",
+        "title": "Baseline deterministic: 276/276 passed in 3/3 runs, 0 skipped",
+        "severity": "info",
+        "evidence": "raw.json:metrics"
+      },
+      {
+        "id": "C-P2",
+        "category": "mutation_guarding",
+        "title": "12/12 sampled mutations killed",
+        "severity": "info",
+        "evidence": "raw.json:mutations"
+      },
+      {
+        "id": "C-P3",
+        "category": "coverage",
+        "title": "App coverage 515/515 statements, 0 missed",
+        "severity": "info",
+        "evidence": "raw.json:coverage"
+      },
+      {
+        "id": "C-P4",
+        "category": "test_quality",
+        "title": "Unit/integration counts match README (220 + 56 = 276)",
+        "severity": "info",
+        "evidence": "raw.json:inventory_summary"
+      },
+      {
+        "id": "C-P5",
+        "category": "test_quality",
+        "title": "Inventory: 8/9 behaviour areas have tests",
+        "severity": "info",
+        "evidence": "raw.json:inventory_summary"
+      }
+    ],
+    "failed": [
+      {
+        "id": "F1",
+        "category": "documentation_gate_honesty",
+        "title": "README-claimed CI workflow, .coveragerc and .env.example absent",
+        "severity": "high",
+        "priority": "P0",
+        "evidence": "raw.json:findings[F1]"
+      },
+      {
+        "id": "F2",
+        "category": "maintainability_warnings",
+        "title": "1,342 warnings per run hide new warnings",
+        "severity": "medium",
+        "priority": "P1",
+        "evidence": "raw.json:findings[F2]"
+      },
+      {
+        "id": "F3",
+        "category": "coverage",
+        "title": "100% coverage is app-only; whole-repo overclaim risk",
+        "severity": "medium",
+        "priority": "P1",
+        "evidence": "raw.json:findings[F3]"
+      }
+    ],
+    "not_checked": [
+      {
+        "id": "NC1",
+        "category": "baseline_stability",
+        "title": "Python 3.11 parity (repo target; audit used 3.12.3)",
+        "severity": "medium"
+      },
+      {
+        "id": "NC2",
+        "category": "documentation_gate_honesty",
+        "title": "CI execution (no workflow exists)",
+        "severity": "high"
+      },
+      {
+        "id": "NC3",
+        "category": "baseline_stability",
+        "title": "Flakiness beyond 3 runs; test order and parallel execution",
+        "severity": "medium"
+      },
+      {
+        "id": "NC4",
+        "category": "baseline_stability",
+        "title": "Slowest individual tests (only suite median duration recorded)",
+        "severity": "low"
+      },
+      {
+        "id": "NC5",
+        "category": "coverage",
+        "title": "Branch coverage",
+        "severity": "medium"
+      },
+      {
+        "id": "NC6",
+        "category": "test_quality",
+        "title": "Gunicorn server and real network calls",
+        "severity": "low"
+      },
+      {
+        "id": "NC7",
+        "category": "test_quality",
+        "title": "Internal-refactor tolerance",
+        "severity": "medium"
+      },
+      {
+        "id": "NC8",
+        "category": "test_quality",
+        "title": "Cross-vendor review (same-vendor reviewers only)",
+        "severity": "low"
+      },
+      {
+        "id": "NC9",
+        "category": "documentation_gate_honesty",
+        "title": "Production defaults intent (OD2 undecided)",
+        "severity": "medium"
+      },
+      {
+        "id": "NC10",
+        "category": "maintainability_warnings",
+        "title": "Warnings breakdown by source beyond the main utcnow cause",
+        "severity": "low"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "title": "README CI, coverage gate and env example files are absent",
+      "severity": "high",
+      "priority": "P0",
+      "status": "open",
+      "suggested_owner": "DevOps / repo owner (suggested, not assigned in original)",
+      "effort_shape": "M",
+      "effort_rationale": "Add workflow + .coveragerc + .env.example and verify a fresh clone, or correct README; small files, but gate policy decisions (OD1) are required.",
+      "evidence_refs": [
+        "raw.json:findings[F1]",
+        "mds/findings.md"
+      ]
+    },
+    {
+      "id": "F2",
+      "title": "1,342 warnings per run from deprecated utcnow",
+      "severity": "medium",
+      "priority": "P1",
+      "status": "open",
+      "suggested_owner": "Repo owner (suggested, not assigned in original)",
+      "effort_shape": "M",
+      "effort_rationale": "Dependency fix or targeted filter plus a warnings budget; needs verification that project warnings still surface.",
+      "evidence_refs": [
+        "raw.json:findings[F2]",
+        "mds/findings.md"
+      ]
+    },
+    {
+      "id": "F3",
+      "title": "100% coverage is app-only with excluded lines",
+      "severity": "medium",
+      "priority": "P1",
+      "status": "open",
+      "suggested_owner": "DevOps / repo owner (suggested, not assigned in original)",
+      "effort_shape": "S",
+      "effort_rationale": "State the denominator wherever coverage is claimed, or include config.py and re-measure.",
+      "evidence_refs": [
+        "raw.json:findings[F3]",
+        "mds/findings.md"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "A1",
+      "priority": "P0",
+      "title": "Make the claimed gate real or correct the claim (OD1 decision first)",
+      "suggested_owner": "DevOps / repo owner",
+      "effort_shape": "M",
+      "acceptance_check": "CI runs pytest with coverage fail_under >= 90 on a stated denominator; fresh clone has .env.example; or README no longer claims them.",
+      "finding_ids": [
+        "F1"
+      ]
+    },
+    {
+      "id": "A2",
+      "priority": "P1",
+      "title": "Clear warning noise and set a warnings ratchet budget",
+      "suggested_owner": "Repo owner",
+      "effort_shape": "M",
+      "acceptance_check": "Warnings per run materially below 1,342 with a recorded budget that only decreases; project warnings visible.",
+      "finding_ids": [
+        "F2"
+      ]
+    },
+    {
+      "id": "A3",
+      "priority": "P1",
+      "title": "State coverage denominator wherever 100% is claimed",
+      "suggested_owner": "DevOps / repo owner",
+      "effort_shape": "S",
+      "acceptance_check": "Coverage claim reads app-only 515/515 with 10 excluded lines, or config.py is included and re-measured.",
+      "finding_ids": [
+        "F3"
+      ]
+    },
+    {
+      "id": "A4",
+      "priority": "P2",
+      "title": "Remove committed .DS_Store and add a gitignore entry",
+      "suggested_owner": "Repo owner",
+      "effort_shape": "S",
+      "acceptance_check": "Repo tree has no .DS_Store and .gitignore covers it.",
+      "finding_ids": []
+    },
+    {
+      "id": "A5",
+      "priority": "P1",
+      "title": "Decide production defaults before locking tests (OD2)",
+      "suggested_owner": "Repo owner",
+      "effort_shape": "S",
+      "acceptance_check": "OD2 decision recorded for SECRET_KEY default, DEBUG/TESTING, Talisman force_https, gunicorn bind/workers.",
+      "finding_ids": [
+        "F3"
+      ]
+    }
+  ],
+  "gate": {
+    "repo_gate_ready": false,
+    "suite_fit_to_gate": true,
+    "gate_readiness_status": "not_ready",
+    "decision": "Do not claim merge/release gate protection today; the suite is fit to become the gate once CI exists. Gate readiness is capped at not_ready by the open P0 finding, the documentation/gate category at 30.0%, and the missing CI workflow, regardless of the 80 / 100 score.",
+    "recommended_thresholds": [
+      "pytest exit 0 with failed = 0; skipped = 0 or each skip accounted",
+      "coverage fail_under >= 90 on the stated denominator (app; decide config.py inclusion explicitly)",
+      "Python 3.11 required matrix job (3.12 optional)",
+      "Warnings budget ratchet starting at 1,342 and only decreasing",
+      "Mutation sample run periodically (nightly or per audit), not per PR"
+    ],
+    "checks": [
+      {
+        "id": "G1",
+        "check": "Unit + integration suite passes",
+        "command": "python -m pytest -q",
+        "python": "3.11 required (3.12 optional)",
+        "threshold": "exit 0; failed = 0; skipped = 0 or each skip accounted with reason",
+        "frequency": "PR",
+        "failure_action": "Block merge",
+        "suggested_owner": "DevOps",
+        "override_rule": "Repo owner approval recorded on the PR; no silent bypass"
+      },
+      {
+        "id": "G2",
+        "check": "Coverage gate on stated denominator",
+        "command": "python -m pytest --cov=app --cov-fail-under=90 -q",
+        "python": "3.11 required",
+        "threshold": "coverage >= 90% on the stated denominator (app; decide config.py inclusion explicitly)",
+        "frequency": "PR",
+        "failure_action": "Block merge",
+        "suggested_owner": "DevOps",
+        "override_rule": "Repo owner approval recorded on the PR; denominator change needs its own reviewed change"
+      },
+      {
+        "id": "G3",
+        "check": "Python version parity",
+        "command": "python -m pytest -q (matrix job)",
+        "python": "3.11 required, 3.12 optional",
+        "threshold": "3.11 job green; 3.12 result recorded",
+        "frequency": "PR",
+        "failure_action": "Block merge on 3.11 failure",
+        "suggested_owner": "DevOps",
+        "override_rule": "Repo owner approval recorded on the PR; no silent bypass"
+      },
+      {
+        "id": "G4",
+        "check": "Warnings ratchet",
+        "command": "python -m pytest -q (warnings summary captured)",
+        "python": "3.11",
+        "threshold": "Warnings budget starts at 1,342 and only decreases; new warnings fail after the cleanup milestone",
+        "frequency": "PR",
+        "failure_action": "Block merge when budget exceeded",
+        "suggested_owner": "Repo owner",
+        "override_rule": "Budget increase needs repo owner approval recorded on the PR"
+      },
+      {
+        "id": "G5",
+        "check": "Duration / timeout",
+        "command": "python -m pytest -q --durations=20",
+        "python": "3.11",
+        "threshold": "Job timeout 10 minutes recommended; slowest tests tracked (audit median suite duration 1.0s)",
+        "frequency": "PR",
+        "failure_action": "Timeout blocks merge; duration regression flagged",
+        "suggested_owner": "DevOps",
+        "override_rule": "Timeout change needs repo owner approval recorded on the PR"
+      },
+      {
+        "id": "G6",
+        "check": "Flaky policy",
+        "command": "python -m pytest -q (single run, no retry-to-green)",
+        "python": "3.11",
+        "threshold": "No retry-to-green; quarantine only with linked issue and named owner",
+        "frequency": "PR",
+        "failure_action": "Flaky failure blocks merge until quarantined under policy",
+        "suggested_owner": "Repo owner",
+        "override_rule": "Quarantine without linked issue/owner is not permitted"
+      },
+      {
+        "id": "G7",
+        "check": "Mutation sample",
+        "command": "Pre-registered mutation set against full suite (audit tooling)",
+        "python": "3.11",
+        "threshold": "Kill threshold applied to the sampled set (audit sample: 12/12 killed); survivors need a finding or prototype test",
+        "frequency": "Nightly or per audit, not per PR",
+        "failure_action": "Survivor opens a finding; does not block unrelated PRs",
+        "suggested_owner": "Test engineer",
+        "override_rule": "Sample changes are recorded with the audit sequence"
+      },
+      {
+        "id": "G8",
+        "check": "Release smoke + fresh-clone setup",
+        "command": "gunicorn startup smoke; cp .env.example .env on a fresh clone",
+        "python": "3.11",
+        "threshold": "Server starts; documented setup succeeds on a fresh clone before any release gate is claimed",
+        "frequency": "Release",
+        "failure_action": "Block release claim",
+        "suggested_owner": "DevOps",
+        "override_rule": "Repo owner approval recorded on the release record; no silent bypass"
+      }
+    ],
+    "blockers": [
+      "F1"
+    ],
+    "note": "Gate checks are recommended gate design, not existing CI; no workflow exists in the audited snapshot."
+  },
+  "devops_sufficiency": {
+    "original_report_enough": false,
+    "enough_for": [
+      "app-only quality judgement",
+      "top gap identification",
+      "not-gate-ready call"
+    ],
+    "not_enough_for": [
+      "score derivation",
+      "category pass/fail",
+      "merge/release gate thresholds",
+      "owner/effort planning",
+      "mechanical trend diff",
+      "cross-repo comparison",
+      "evidence re-verification from the repo alone"
+    ],
+    "per_decision": [
+      {
+        "decision": "Is the app test suite itself strong?",
+        "enough": true,
+        "basis": "276/276 x3, 12/12 mutations killed, 515/515 app coverage."
+      },
+      {
+        "decision": "Can we claim merge/release gate protection today?",
+        "enough": true,
+        "basis": "Answer is no: F1, claimed CI/gate files absent."
+      },
+      {
+        "decision": "What thresholds should the gate use?",
+        "enough": false,
+        "basis": "Original report set no operational thresholds; see gate.checks in this summary."
+      },
+      {
+        "decision": "How was the score derived, per category?",
+        "enough": false,
+        "basis": "Original 8.5/10 was explicitly unofficial with no formula, weights or category scores."
+      },
+      {
+        "decision": "Can the next audit be diffed mechanically?",
+        "enough": false,
+        "basis": "Original had a history row but no flat dashboard record or frozen score model."
+      },
+      {
+        "decision": "Can scores be compared across repositories?",
+        "enough": false,
+        "basis": "Score model is retrospective and uncalibrated; freeze version prospectively first."
+      },
+      {
+        "decision": "Can a checker re-verify every number from the repo alone?",
+        "enough": false,
+        "basis": "Evidence logs are referenced under AUDIT1_EXP, which is not in the repository."
+      }
+    ],
+    "missing_in_original": [
+      "Score formula, weights, thresholds and category scores (8.5/10 was unofficial)",
+      "Per-category pass/fail status",
+      "Gate decision with operational thresholds, commands, frequency and override rule",
+      "Suggested owner and effort shape per finding/action",
+      "Flat typed dashboard record for mechanical trend diff / ELK ingestion",
+      "Explicit not-checked list (Python 3.11, branch coverage, flakiness depth, slowest tests, warnings breakdown)",
+      "Evidence pointers resolvable from the repository alone"
+    ],
+    "remaining_gaps_after_rework": [
+      "Evidence logs (AUDIT1_EXP) are not in the repository, so numbers cannot be re-verified from the repo alone",
+      "Python 3.11 parity still not run",
+      "Long-run / order / parallel flakiness still not measured",
+      "Branch coverage still not measured",
+      "Warnings breakdown by source still not recorded",
+      "Score model remains provisional and uncalibrated across repositories"
+    ]
+  },
+  "evidence_pointers": {
+    "baseline": [
+      "raw.json:metrics",
+      "mds/verdict-and-baseline.md"
+    ],
+    "mutations": [
+      "raw.json:mutations",
+      "mds/mutations.md"
+    ],
+    "coverage": [
+      "raw.json:coverage",
+      "mds/verdict-and-baseline.md"
+    ],
+    "findings": [
+      "raw.json:findings",
+      "mds/findings.md"
+    ],
+    "inventory": [
+      "raw.json:inventory_summary",
+      "mds/inventory-summary.md"
+    ],
+    "limits": [
+      "raw.json:limits",
+      "mds/evidence-and-limits.md"
+    ],
+    "history": [
+      "raw.json:history",
+      "mds/history-and-diff.md"
+    ],
+    "process": [
+      "raw.json:checkpoints",
+      "mds/process-and-skills.md"
+    ]
+  },
+  "trend": {
+    "grouping_key": "repo + snapshot_kind + audit_sequence",
+    "comparable_fields": [
+      "dashboard.overall_score_100",
+      "dashboard.suite_quality_score_100",
+      "dashboard.tests_passed",
+      "dashboard.tests_skipped",
+      "dashboard.warnings_per_run",
+      "dashboard.coverage_pct",
+      "dashboard.coverage_scope",
+      "dashboard.mutations_killed",
+      "dashboard.kill_rate_pct",
+      "dashboard.gate_readiness_status"
+    ],
+    "note": "Score diffs are only meaningful when score_model_id matches; freeze nin851-auditor-score/1.0 prospectively before trend or cross-repo use."
+  }
+}

@@ -1,0 +1,390 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "audit-summary/1.0",
+  "title": "Unit test audit summary (auditor decision record)",
+  "description": "Decision half of the split unittest-audit-report deliverable. Raw evidence lives in raw.json (schema 1.0). Consumers must ignore unknown fields; dashboard keys are stable within this version and new keys may be added.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "actions",
+    "categories",
+    "checks",
+    "dashboard",
+    "devops_sufficiency",
+    "evidence_pointers",
+    "findings",
+    "gate",
+    "schema_version",
+    "score_derivation",
+    "snapshot",
+    "trend",
+    "verdict"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "audit-summary/1.0"
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "repo",
+        "commit",
+        "audit_sequence",
+        "snapshot_kind"
+      ],
+      "properties": {
+        "repo": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "audit_sequence": {
+          "type": "integer"
+        },
+        "snapshot_kind": {
+          "enum": [
+            "ORIGINAL",
+            "REAUDIT_ORIGINAL",
+            "ENHANCED_UNCOMMITTED_WORKTREE"
+          ]
+        }
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "label",
+        "overall_score_100",
+        "gate_readiness_status"
+      ],
+      "properties": {
+        "label": {
+          "enum": [
+            "No tests",
+            "Decorative",
+            "Weak",
+            "Useful with important gaps",
+            "Strong"
+          ]
+        },
+        "label_app_only": {
+          "enum": [
+            "No tests",
+            "Decorative",
+            "Weak",
+            "Useful with important gaps",
+            "Strong",
+            null
+          ]
+        },
+        "overall_score_100": {
+          "type": "number"
+        },
+        "suite_quality_score_100": {
+          "type": "number"
+        },
+        "gate_readiness_status": {
+          "enum": [
+            "ready",
+            "not_ready",
+            "conditional"
+          ]
+        },
+        "score_is_gate_basis": {
+          "type": "boolean"
+        }
+      }
+    },
+    "score_derivation": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "categories": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "weight",
+          "points",
+          "pct",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "baseline_stability",
+              "mutation_guarding",
+              "coverage",
+              "test_quality",
+              "documentation_gate_honesty",
+              "maintainability_warnings"
+            ]
+          },
+          "weight": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "points": {
+            "type": "number",
+            "minimum": 0
+          },
+          "pct": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "warn",
+              "fail"
+            ]
+          }
+        }
+      }
+    },
+    "dashboard": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean"
+        ]
+      },
+      "description": "Flat ELK/table record: typed scalars only, no null, no nested object/array. Core keys are required; gate_ready is true exactly when gate_readiness_status is ready.",
+      "properties": {
+        "overall_score_100": {
+          "type": "integer"
+        },
+        "suite_quality_score_100": {
+          "type": "number"
+        },
+        "gate_ready": {
+          "type": "boolean"
+        },
+        "tests_passed": {
+          "type": "integer"
+        },
+        "tests_skipped": {
+          "type": "integer"
+        },
+        "coverage_pct": {
+          "type": "number"
+        },
+        "mutations_killed": {
+          "type": "integer"
+        },
+        "mutations_sampled": {
+          "type": "integer"
+        },
+        "gate_readiness_status": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "not_ready",
+            "conditional"
+          ]
+        },
+        "verdict": {
+          "type": "string"
+        },
+        "findings_p0": {
+          "type": "integer"
+        },
+        "findings_p1": {
+          "type": "integer"
+        },
+        "findings_p2": {
+          "type": "integer"
+        },
+        "categories_pass": {
+          "type": "integer"
+        },
+        "categories_warn": {
+          "type": "integer"
+        },
+        "categories_fail": {
+          "type": "integer"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "audit_sequence": {
+          "type": "integer"
+        },
+        "snapshot_kind": {
+          "type": "string",
+          "enum": [
+            "ORIGINAL",
+            "REAUDIT_ORIGINAL",
+            "ENHANCED_UNCOMMITTED_WORKTREE"
+          ]
+        },
+        "schema_version": {
+          "const": "audit-summary/1.0"
+        }
+      },
+      "required": [
+        "gate_ready",
+        "overall_score_100",
+        "suite_quality_score_100",
+        "gate_readiness_status",
+        "verdict",
+        "tests_passed",
+        "tests_skipped",
+        "coverage_pct",
+        "mutations_killed",
+        "mutations_sampled",
+        "findings_p0",
+        "findings_p1",
+        "findings_p2",
+        "categories_pass",
+        "categories_warn",
+        "categories_fail",
+        "repo",
+        "commit",
+        "audit_sequence",
+        "snapshot_kind",
+        "schema_version"
+      ]
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "passed",
+        "failed",
+        "not_checked"
+      ],
+      "properties": {
+        "passed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "id",
+              "title"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "id",
+              "title"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "not_checked": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "id",
+              "title"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "priority": {
+            "enum": [
+              "P0",
+              "P1",
+              "P2"
+            ]
+          }
+        }
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "checks"
+      ],
+      "properties": {
+        "checks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "id",
+              "check",
+              "threshold",
+              "frequency",
+              "failure_action"
+            ]
+          }
+        }
+      }
+    },
+    "devops_sufficiency": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "evidence_pointers": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "trend": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}

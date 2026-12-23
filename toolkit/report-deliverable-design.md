@@ -1,10 +1,10 @@
 # Report deliverable design: md for humans, json for machines
 
-Date: 2026-12-21. Status: design for the unittest-audit-report structure. Companion files: templates/unittest-audit-report/mds/ skeletons, templates/report-skeleton.json, templates/report.schema.json, templates/examples/report.json, scripts/report_pack.py.
+Date: 2026-12-21; v2 split design 2026-12-23. Status: v2 is the default structure; the v1 single-file design below is retained as history and for backward compatibility. Companion files: templates/unittest-audit-report/ (README + mds/ skeletons), templates/report-skeleton.json, templates/audit-summary-skeleton.json, templates/report.schema.json (raw), templates/audit-summary.schema.json, templates/examples/ (report.json legacy, raw.json + audit-summary.json split), scripts/report_pack.py.
 
 ## Why two halves
 
-One audit produces two reading needs. Humans need result, what, and why in prose they can skim in a minute. Machines need the same facts as numbers, enums, and id-linked arrays for indexing, dashboards, trend lines, and alerts. Writing both halves by hand invites drift. This design keeps one numeric source of truth, json/report.json, and lets the md files repeat numbers for reading comfort. On any conflict, json wins. Both toc.md and summaries.md carry that rule so either file stands alone when forwarded.
+One audit produces two reading needs. Humans need result, what, and why in prose they can skim in a minute. Machines need the same facts as numbers, enums, and id-linked arrays for indexing, dashboards, trend lines, and alerts. Writing both halves by hand invites drift. V2 (the default) keeps two machine records with distinct jobs: json/raw.json is the full raw evidence record and json/audit-summary.json is the auditor decision record; audit-summary.json wins for decision numbers, raw.json wins for raw evidence, and the md files repeat numbers for reading comfort. README.md, toc.md and summaries.md carry that rule so any of them stands alone when forwarded. (V1 kept a single json/report.json; legacy deliverables still validate, see Backward compatibility.)
 
 ## Who, why, what
 
@@ -87,10 +87,122 @@ templates/examples/report.json is a worked example taken from a real Python audi
 
 ## Packager
 
-scripts/report_pack.py is stdlib only. It scaffolds the mds skeleton plus report skeleton, validates a completed report against the named subset of the schema (required keys, enums, formulas, hash shape, path bans, session format, fixture fields), and packs an md dir plus a json file into the unittest-audit-report structure after validation. The JSON Schema file is the external contract for dashboard builders. The validator enforces a named subset and the key-diff bridge between schema, skeleton, and example is checked before every toolkit release that touches these files. Skeleton output fails validation by design until filled; scaffold stdout says so.
+scripts/report_pack.py is stdlib only. It scaffolds the split structure (README.md entry page, 13 md skeletons, json/raw.json and json/audit-summary.json skeletons), validates a completed report directory or json file against the named subset of the schemas (required keys, enums, formulas, category arithmetic, gate cap, dashboard core keys and flatness, raw/summary cross-checks, linkable toc, link/anchor resolution, hash shape, path bans, session format, fixture fields; malformed types, huge or non-finite numbers produce errors, never crashes), and packs an md dir plus raw json (plus --summary and the required --readme for split) into the unittest-audit-report structure. Pack stages the output and only moves it into place after the staged folder passes directory validation, so pack never produces an invalid deliverable; a failed pack leaves the output untouched. The JSON Schema file is the external contract for dashboard builders. The validator enforces a named subset and the key-diff bridge between schema, skeleton, and example is checked before every toolkit release that touches these files. Skeleton output fails validation by design until filled; scaffold stdout says so.
 
 ## Limits
 
 - The example comes from one Python and Flask audit at one commit. Field shapes generalise, values do not.
 - Indicative scores remain judgement translations. Dashboards should chart verdict labels and measured rates first, scores second.
 - Cross-vendor judging, filled md examples for other stacks, and automatic md generation from logs stay out of scope for version 1.0. The packager validates and packs; it does not write findings prose.
+
+## V2 split design (2026-12-23, default)
+
+A DevOps/auditor review of a real deliverable found the v1 report
+enough to judge suite quality but not enough to decide CI/merge/
+release gates: no operational gate table, no flat machine record for
+dashboards, plain-text contents, and one json file mixing raw
+evidence with decision numbers. V2 splits the machine half and
+professionalises the human half:
+
+    unittest-audit-report/
+        README.md                 entry page: title block, dashboard, start-here links
+        mds/                      13 section files, nav lines, linkable toc
+        json/raw.json             full raw record (schema 1.0, as v1 report.json)
+        json/audit-summary.json   auditor decision record (audit-summary/1.0)
+
+On conflict, audit-summary.json wins for decision numbers and
+raw.json wins for raw evidence; toc.md, summaries.md and README.md
+carry that sentence. Raw keeps every v1 field plus an optional
+top-level `revision` object recording a report-format revision of an
+earlier deliverable (the original split deliverable used the legacy
+alias `nin851_revision`, which the validator still accepts; other
+extra top-level keys still fail).
+
+### Scoring model (provisional, capped, single-count)
+
+The summary scores six categories — baseline_stability,
+mutation_guarding, coverage, test_quality,
+documentation_gate_honesty, maintainability_warnings — each with
+weight, points, recomputed pct, and status (pass >= 80, warn >= 50,
+fail < 50). Weights sum to 100; points sum to
+verdict.overall_score_100. Suite quality recomputes over all
+categories except documentation_gate_honesty, so a documentation/gate
+failure does not masquerade as a weak suite. The score is a
+provisional retrospective index, never a gate basis and never a
+relabeling: the pre-registered verdict label stays primary, and
+score_derivation records formula, bands, cap rules, and a
+single-count ledger (each deduction counted in exactly one category,
+so correlated evidence is not double-penalised). Cap rule: any P0
+finding, or documentation_gate_honesty status fail, forces
+gate_readiness_status not_ready and dashboard.gate_ready false,
+whatever the score. The cap cannot be dodged by omission: when raw
+is present, summary findings and dashboard findings_p0/p1/p2 counts
+must match the raw findings, and a raw P0 caps the gate even if the
+summary lists no findings.
+
+### DevOps sufficiency and the gate table
+
+devops_sufficiency answers per decision (trust the suite, merge,
+release, trend) whether the report is enough and what is missing.
+gate.checks is an operational table — id, check, threshold,
+frequency, failure_action, plus command/owner/override where known —
+so DevOps can wire CI from the report without re-deriving policy.
+checks.passed / failed / not_checked list structured rows with id
+and title; not_checked is explicit, never silently empty by omission.
+
+### Dashboard / ELK record
+
+audit-summary.json `dashboard` is one flat object of typed scalars
+(str/int/float/bool; no null, no nested object or array), ingestible
+as one ELK/table document per audit keyed by repo + snapshot_kind +
+audit_sequence. Dashboard overall/suite/gate values and per-category
+score_<id>_pct fields must match verdict and categories; the
+validator recomputes them. Consumers must ignore unknown fields;
+dashboard keys are stable within audit-summary/1.0 and new keys may
+be added. A core key set is required in every dashboard (gate_ready,
+overall/suite scores, gate_readiness_status, verdict, tests
+passed/skipped, coverage_pct, mutations killed/sampled, findings
+p0/p1/p2, categories pass/warn/fail, repo, commit, audit_sequence,
+snapshot_kind, schema_version), mirrored as `required` in
+templates/audit-summary.schema.json; gate_ready is true exactly when
+gate_readiness_status is ready. Null-versus-zero stays in raw/summary prose fields; the
+dashboard omits or zeroes only measured values, never invents them.
+
+### Md professional format
+
+Every section file carries a Contents/Previous/Next nav line top and
+bottom, an H1, a conclusion alert placeholder, and key-number or
+dashboard tables; toc.md is a linkable contents table plus reader
+guide (plain-text .md entries fail validation), findings.md carries
+a register plus a verify section, summaries.md carries the gate
+table, and report-json-schema.md documents raw versus summary,
+dashboard ingestion, and unknown-fields-ignore. No decorative emoji.
+Relative links and GitHub anchors must resolve inside the report
+root, including ../README.md and ../json/*.json. The link checker
+covers inline links, reference-style links ([text][id] and [id][]
+with definitions) and HTML href/src, and ignores fenced code blocks
+(``` or ~~~); shortcut reference links ([id] alone) are not checked,
+being indistinguishable from bracketed prose.
+
+### Backward compatibility
+
+Legacy deliverables (mds/ + json/report.json) still validate, both as
+a directory and as a json file, and pack without --summary produces
+the legacy structure. `validate PATH` detects split versus legacy
+from json/; file mode accepts --summary and --md-dir for split
+cross-checks. A folder holding both split json and a stale legacy
+report.json fails until the stale file is removed; a forced re-pack
+removes stale md/json files. The legacy worked example
+templates/examples/report.json is unchanged.
+
+### V2 worked example provenance
+
+templates/examples/raw.json and templates/examples/audit-summary.json
+are copied from the reworked NIN-849 audit deliverable (atcp report,
+verdict Useful with important gaps, overall 80/100, suite quality
+85.6, gate not_ready), with nin851_revision renamed to the generic
+revision object. The pair passes validate_summary plus raw/summary
+cross-checks, and the original deliverable folder passes directory
+validation unchanged. The audit-summary skeleton is
+structure-complete with TODO/zero values and fails validation until
+filled, like the raw skeleton.

@@ -432,15 +432,21 @@ Distinguish "this behaviour is unguarded" from "this behaviour is
 currently broken". A survived mutation proves the first, never the
 second.
 
-Write the report from the deliverable structure for full audits:
-mds/ section files from templates/unittest-audit-report/mds plus
-json/report.json, validated with scripts/report_pack.py. Short
-reports may use templates/report-template.md as a single file instead.
-Run report_pack validate, with --md-dir on the packed mds, at the end
-of this phase, before CP-D. Design rationale, field traceability, and
-fill rules live in report-deliverable-design.md at the toolkit root.
-Json is the single numeric source of truth. Md files repeat numbers
-for reading and carry a json-wins line in toc.md and summaries.md.
+Write the report from the split deliverable structure for full
+audits: README.md entry page plus mds/ section files from
+templates/unittest-audit-report/, json/raw.json (full raw record),
+and json/audit-summary.json (auditor decision record with flat typed
+dashboard, six-category provisional score, gate table, and
+DevOps-sufficiency section), validated with scripts/report_pack.py.
+Short reports may use templates/report-template.md as a single file
+instead. Run `report_pack.py validate <report-dir>` at the end of
+this phase, before CP-D; legacy json/report.json deliverables still
+validate and pack without --summary. Design rationale, field
+traceability, scoring/cap rules, and fill rules live in
+report-deliverable-design.md at the toolkit root. On conflict,
+audit-summary.json wins for decision numbers and raw.json wins for
+raw evidence; toc.md, summaries.md, and README.md carry that line.
+Toc entries are links, never plain text.
 language, plain style.
 
 Verdict scale. State the numbers behind it. Boundaries are judgement.

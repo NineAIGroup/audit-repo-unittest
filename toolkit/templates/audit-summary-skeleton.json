@@ -1,0 +1,222 @@
+{
+  "schema_version": "audit-summary/1.0",
+  "snapshot": {
+    "repo": "TODO",
+    "commit": "TODO",
+    "audit_id": "TODO",
+    "audit_sequence": 0,
+    "snapshot_kind": "TODO",
+    "generated_at": "TODO",
+    "report_date": "TODO"
+  },
+  "verdict": {
+    "label": "TODO",
+    "label_app_only": null,
+    "overall_score_100": 0,
+    "overall_score_10": 0.0,
+    "score_model_id": "TODO",
+    "score_status": "provisional_index",
+    "score_is_gate_basis": false,
+    "suite_quality_score_100": 0.0,
+    "gate_readiness_status": "not_ready",
+    "primary_basis": "TODO verdict label primary; score is a provisional decision aid"
+  },
+  "score_derivation": {
+    "formula": "TODO sum of category points",
+    "suite_quality_formula": "TODO excluding documentation_gate_honesty",
+    "category_status_thresholds": "pass >= 80, warn >= 50, fail < 50",
+    "cap_rules": [
+      "P0 finding or documentation_gate_honesty fail caps gate at not_ready"
+    ],
+    "single_count_ledger": [
+      "TODO each deduction counted once"
+    ],
+    "note": "TODO provisional"
+  },
+  "categories": [
+    {
+      "id": "baseline_stability",
+      "name": "Baseline stability",
+      "weight": 20,
+      "points": 0,
+      "pct": 0.0,
+      "status": "fail",
+      "basis": "TODO",
+      "deductions": [
+        "TODO"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "mutation_guarding",
+      "name": "Mutation guarding",
+      "weight": 25,
+      "points": 0,
+      "pct": 0.0,
+      "status": "fail",
+      "basis": "TODO",
+      "deductions": [
+        "TODO"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "coverage",
+      "name": "Coverage",
+      "weight": 15,
+      "points": 0,
+      "pct": 0.0,
+      "status": "fail",
+      "basis": "TODO",
+      "deductions": [
+        "TODO"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "test_quality",
+      "name": "Test quality",
+      "weight": 20,
+      "points": 0,
+      "pct": 0.0,
+      "status": "fail",
+      "basis": "TODO",
+      "deductions": [
+        "TODO"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "documentation_gate_honesty",
+      "name": "Documentation / gate honesty",
+      "weight": 10,
+      "points": 0,
+      "pct": 0.0,
+      "status": "fail",
+      "basis": "TODO",
+      "deductions": [
+        "TODO"
+      ],
+      "evidence_refs": []
+    },
+    {
+      "id": "maintainability_warnings",
+      "name": "Maintainability / warnings",
+      "weight": 10,
+      "points": 0,
+      "pct": 0.0,
+      "status": "fail",
+      "basis": "TODO",
+      "deductions": [
+        "TODO"
+      ],
+      "evidence_refs": []
+    }
+  ],
+  "dashboard": {
+    "schema_version": "audit-summary/1.0",
+    "repo": "TODO",
+    "commit": "TODO",
+    "audit_id": "TODO",
+    "audit_sequence": 0,
+    "snapshot_kind": "TODO",
+    "report_date": "TODO",
+    "verdict": "TODO",
+    "verdict_app_only": "TODO",
+    "overall_score_100": 0,
+    "overall_score_10": 0.0,
+    "suite_quality_score_100": 0.0,
+    "gate_readiness_status": "not_ready",
+    "gate_ready": false,
+    "suite_fit_to_gate": false,
+    "tests_defined": 0,
+    "tests_executed": 0,
+    "tests_passed": 0,
+    "tests_failed": 0,
+    "tests_skipped": 0,
+    "pass_rate_pct": 0.0,
+    "baseline_runs": 0,
+    "flaky_runs_observed": 0,
+    "duration_seconds_median": 0.0,
+    "warnings_per_run": 0,
+    "coverage_pct": 0.0,
+    "coverage_statements_total": 0,
+    "coverage_statements_missed": 0,
+    "coverage_excluded_lines": 0,
+    "coverage_scope": "TODO",
+    "mutations_sampled": 0,
+    "mutations_killed": 0,
+    "mutations_survived": 0,
+    "kill_rate_pct": 0.0,
+    "behaviours_total": 0,
+    "behaviours_with_no_test": 0,
+    "findings_p0": 0,
+    "findings_p1": 0,
+    "findings_p2": 0,
+    "categories_pass": 0,
+    "categories_warn": 0,
+    "categories_fail": 6,
+    "score_baseline_stability_pct": 0.0,
+    "score_mutation_guarding_pct": 0.0,
+    "score_coverage_pct": 0.0,
+    "score_test_quality_pct": 0.0,
+    "score_documentation_gate_honesty_pct": 0.0,
+    "score_maintainability_warnings_pct": 0.0,
+    "python_used": "TODO",
+    "python_target": "TODO",
+    "ci_workflow_present": false,
+    "coveragerc_present": false,
+    "env_example_present": false
+  },
+  "checks": {
+    "passed": [
+      {
+        "id": "TODO",
+        "title": "TODO"
+      }
+    ],
+    "failed": [
+      {
+        "id": "TODO",
+        "title": "TODO"
+      }
+    ],
+    "not_checked": [
+      {
+        "id": "TODO",
+        "title": "TODO"
+      }
+    ]
+  },
+  "findings": [],
+  "actions": [],
+  "gate": {
+    "repo_gate_ready": false,
+    "gate_readiness_status": "not_ready",
+    "decision": "TODO",
+    "checks": [
+      {
+        "id": "G1",
+        "check": "TODO",
+        "threshold": "TODO",
+        "frequency": "TODO",
+        "failure_action": "TODO"
+      }
+    ],
+    "blockers": [],
+    "note": "TODO"
+  },
+  "devops_sufficiency": {
+    "original_report_enough": false,
+    "per_decision": [],
+    "remaining_gaps": []
+  },
+  "evidence_pointers": {
+    "raw": "json/raw.json",
+    "summary": "json/audit-summary.json"
+  },
+  "trend": {
+    "grouping_key": "repo + snapshot_kind + audit_sequence",
+    "note": "TODO"
+  }
+}
