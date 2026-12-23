@@ -1,0 +1,453 @@
+#!/usr/bin/env python3
+"""Tests for report_pack.py. Run: python3 -m unittest scripts/test_report_pack.py"""
+import copy
+import json
+import math
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import report_pack
+
+TOOLKIT = Path(__file__).resolve().parents[1]
+EXAMPLE = TOOLKIT / "templates" / "examples" / "report.json"
+EXAMPLE_RAW = TOOLKIT / "templates" / "examples" / "raw.json"
+EXAMPLE_SUMMARY = TOOLKIT / "templates" / "examples" / "audit-summary.json"
+SKELETON = TOOLKIT / "templates" / "report-skeleton.json"
+SUMMARY_SKELETON = TOOLKIT / "templates" / "audit-summary-skeleton.json"
+
+
+def load_example():
+    return json.loads(EXAMPLE.read_text())
+
+
+def load_raw():
+    return json.loads(EXAMPLE_RAW.read_text())
+
+
+def load_summary():
+    return json.loads(EXAMPLE_SUMMARY.read_text())
+
+
+class ValidateTest(unittest.TestCase):
+    def test_example_validates_clean(self):
+        self.assertEqual(report_pack.validate_report(load_example()), [])
+
+    def test_formula_tamper_fails(self):
+        d = load_example()
+        d["metrics"]["pass_rate_pct"] = 50.0
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("pass_rate_pct" in e for e in errors), errors)
+
+    def test_absolute_path_fails(self):
+        d = load_example()
+        d["limits"] = ["see /Users/someone/secret.log"]
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("absolute local path" in e for e in errors), errors)
+
+    def test_short_commit_hash_fails(self):
+        d = load_example()
+        d["repo"]["commit"] = "7d9af74"
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("repo.commit" in e for e in errors), errors)
+
+    def test_raw_session_id_fails_redacted_passes(self):
+        d = load_example()
+        for c in d["checkpoints"]:
+            if c.get("reviewer_session"):
+                c["reviewer_session_raw_probe"] = c["reviewer_session"]
+                c["reviewer_session"] = "ses_abcdefghijklmnop"
+                break
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("raw session id" in e for e in errors), errors)
+        d2 = load_example()
+        for c in d2["checkpoints"]:
+            if c.get("reviewer_session"):
+                c["reviewer_session"] = "sha256:0123456789ab"
+                break
+        self.assertEqual(report_pack.validate_report(d2), [])
+
+    def test_official_score_flag_fails(self):
+        d = load_example()
+        d["verdict"]["score_indicative"]["overall_is_official"] = True
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("is_official" in e for e in errors), errors)
+
+    def test_enum_tamper_fails(self):
+        d = load_example()
+        d["verdict"]["label"] = "Excellent"
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("verdict.label" in e for e in errors), errors)
+
+    def test_malformed_section_types_error_not_crash(self):
+        for key, bad in [("repo", "x"), ("metrics", []),
+                         ("findings", {"a": 1}), ("checkpoints", {"a": 1})]:
+            d = load_example()
+            d[key] = bad
+            errors = report_pack.validate_report(d)
+            self.assertTrue(any(key in e for e in errors), (key, errors))
+
+    def test_schema_version_and_absolute_paths(self):
+        d = load_example()
+        d["schema_version"] = "9.9"
+        d["limits"] = ["see /home/someone/secret.log",
+                       r"see C:\Users\someone\secret.log",
+                       "session ses_abcdefghijklmnop"]
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("schema_version" in e for e in errors), errors)
+        self.assertTrue(any("absolute local path" in e for e in errors),
+                        errors)
+        self.assertTrue(any("raw session id" in e for e in errors), errors)
+
+    def test_negative_counts_and_sampled_mismatch_fail(self):
+        d = load_example()
+        d["metrics"]["tests_passed"] = -5
+        d["mutations"]["total_sampled"] = 1
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("non-negative" in e for e in errors), errors)
+        self.assertTrue(any("total_sampled" in e for e in errors), errors)
+
+    def test_skeleton_is_draft_and_fails(self):
+        d = json.loads(SKELETON.read_text())
+        errors = report_pack.validate_report(d)
+        self.assertTrue(errors)
+
+
+class SummaryTest(unittest.TestCase):
+    def test_example_pair_validates_clean(self):
+        self.assertEqual(report_pack.validate_report(load_raw()), [])
+        self.assertEqual(report_pack.validate_summary(load_summary()), [])
+        self.assertEqual(
+            report_pack.validate_summary(load_summary(), raw=load_raw()), [])
+
+    def test_revision_optional_other_extras_rejected(self):
+        d = load_raw()
+        self.assertIn("revision", d)
+        d["surprise"] = {}
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("surprise" in e for e in errors), errors)
+        d2 = load_example()
+        d2["revision"] = "not-an-object"
+        errors = report_pack.validate_report(d2)
+        self.assertTrue(any("revision" in e for e in errors), errors)
+
+    def test_malformed_summary_types_error_not_crash(self):
+        for key, bad in [("snapshot", "x"), ("categories", {"a": 1}),
+                         ("dashboard", []), ("checks", "x"),
+                         ("gate", []), ("findings", {"a": 1})]:
+            d = load_summary()
+            d[key] = bad
+            errors = report_pack.validate_summary(d, raw=load_raw())
+            self.assertTrue(any(key in e for e in errors), (key, errors))
+        self.assertTrue(report_pack.validate_summary("nope"))
+        self.assertTrue(report_pack.validate_summary(None))
+
+    def test_dashboard_nested_and_null_rejected(self):
+        d = load_summary()
+        d["dashboard"]["nested"] = {"a": 1}
+        d["dashboard"]["nothing"] = None
+        d["dashboard"]["overall_score_100"] = "80"
+        errors = report_pack.validate_summary(d)
+        self.assertTrue(any("dashboard.nested" in e for e in errors), errors)
+        self.assertTrue(any("dashboard.nothing" in e for e in errors), errors)
+        self.assertTrue(any("dashboard.overall_score_100" in e for e in errors), errors)
+
+    def test_category_sum_and_status_mismatch_fail(self):
+        d = load_summary()
+        d["categories"][0]["points"] += 1
+        errors = report_pack.validate_summary(d)
+        self.assertTrue(any("overall_score_100" in e for e in errors), errors)
+        d = load_summary()
+        d["categories"][0]["status"] = "fail"
+        errors = report_pack.validate_summary(d)
+        self.assertTrue(any("status" in e for e in errors), errors)
+        d = load_summary()
+        d["categories"][0]["weight"] = 99
+        errors = report_pack.validate_summary(d)
+        self.assertTrue(any("weights sum" in e for e in errors), errors)
+
+    def test_p0_cap_violation_fails(self):
+        d = load_summary()
+        self.assertTrue(any(f.get("priority") == "P0" for f in d["findings"]))
+        d["verdict"]["gate_readiness_status"] = "ready"
+        d["dashboard"]["gate_readiness_status"] = "ready"
+        d["dashboard"]["gate_ready"] = True
+        errors = report_pack.validate_summary(d)
+        self.assertTrue(any("gate cap" in e for e in errors), errors)
+
+    def test_cross_raw_summary_mismatch_fails(self):
+        d = load_summary()
+        d["dashboard"]["tests_passed"] = 1
+        d["snapshot"]["repo"] = "someone/else"
+        errors = report_pack.validate_summary(d, raw=load_raw())
+        self.assertTrue(any("tests_passed" in e for e in errors), errors)
+        self.assertTrue(any("snapshot.repo" in e for e in errors), errors)
+
+    def test_summary_skeleton_is_draft_and_fails(self):
+        d = json.loads(SUMMARY_SKELETON.read_text())
+        self.assertTrue(report_pack.validate_summary(d))
+
+
+class PackTest(unittest.TestCase):
+    def test_scaffold_split_structure(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "scaffolded"
+            self.assertEqual(report_pack.scaffold(out), [])
+            self.assertTrue((out / "README.md").is_file())
+            self.assertEqual(len(list((out / "mds").glob("*.md"))), 13)
+            self.assertTrue((out / "json" / "raw.json").is_file())
+            self.assertTrue((out / "json" / "audit-summary.json").is_file())
+            self.assertFalse((out / "json" / "report.json").exists())
+            # Md skeletons are link-clean; json skeletons fail as drafts.
+            self.assertEqual(
+                report_pack.validate_md_dir(out / "mds", report_root=out), [])
+            self.assertTrue(report_pack.validate_report_dir(out))
+            again = report_pack.scaffold(out)
+            self.assertTrue(any("non-empty" in e for e in again), again)
+
+    def test_pack_split_and_validate_dir(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "scaffolded"
+            self.assertEqual(report_pack.scaffold(src), [])
+            packed = Path(td) / "packed"
+            errors = report_pack.pack(
+                src / "mds", EXAMPLE_RAW, packed,
+                summary_file=EXAMPLE_SUMMARY, readme_file=src / "README.md")
+            self.assertEqual(errors, [])
+            self.assertTrue((packed / "README.md").is_file())
+            self.assertTrue((packed / "json" / "raw.json").is_file())
+            self.assertTrue((packed / "json" / "audit-summary.json").is_file())
+            self.assertEqual(report_pack.validate_report_dir(packed), [])
+            refuse = report_pack.pack(
+                src / "mds", EXAMPLE_RAW, packed,
+                summary_file=EXAMPLE_SUMMARY, readme_file=src / "README.md")
+            self.assertTrue(any("non-empty" in e for e in refuse), refuse)
+
+    def test_pack_legacy_and_validate_dir(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "scaffolded"
+            self.assertEqual(report_pack.scaffold(src), [])
+            packed = Path(td) / "packed"
+            self.assertEqual(report_pack.pack(src / "mds", EXAMPLE, packed), [])
+            self.assertTrue((packed / "json" / "report.json").is_file())
+            self.assertFalse((packed / "json" / "raw.json").exists())
+            self.assertEqual(report_pack.validate_report(load_example()), [])
+            self.assertEqual(report_pack.validate_report_dir(packed), [])
+
+    def test_pack_force_same_dir_and_stale_cleanup(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "scaffolded"
+            self.assertEqual(report_pack.scaffold(out), [])
+            (out / "mds" / "stale-extra.md").write_text("stale")
+            (out / "json" / "report.json").write_text("{}")
+            (out / "json" / "raw.json").write_text(EXAMPLE_RAW.read_text())
+            (out / "json" / "audit-summary.json").write_text(
+                EXAMPLE_SUMMARY.read_text())
+            # Packing a deliverable onto itself with --force is a no-op
+            # copy, not a SameFileError, and stale files are removed.
+            errors = report_pack.pack(
+                out / "mds", out / "json" / "raw.json", out, force=True,
+                summary_file=out / "json" / "audit-summary.json",
+                readme_file=out / "README.md")
+            self.assertEqual(errors, [])
+            self.assertFalse((out / "mds" / "stale-extra.md").exists())
+            self.assertFalse((out / "json" / "report.json").exists())
+            self.assertEqual(report_pack.validate_report_dir(out), [])
+            not_a_dir = Path(td) / "afile"
+            not_a_dir.write_text("x")
+            errors = report_pack.scaffold(not_a_dir)
+            self.assertTrue(any("not a directory" in e for e in errors),
+                            errors)
+
+    def test_toc_plain_text_and_dead_link_anchor_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "scaffolded"
+            self.assertEqual(report_pack.scaffold(out), [])
+            toc = out / "mds" / "toc.md"
+            toc.write_text(toc.read_text() + "\n- summaries.md plain entry\n")
+            errors = report_pack.validate_md_dir(out / "mds", report_root=out)
+            self.assertTrue(any("plain-text" in e for e in errors), errors)
+            self.assertEqual(report_pack.scaffold(out, force=True), [])
+            page = out / "mds" / "summaries.md"
+            page.write_text(page.read_text()
+                            + "\n[Missing](no-such-page.md) "
+                              "[Bad anchor](findings.md#no-such-heading)\n")
+            errors = report_pack.validate_md_dir(out / "mds", report_root=out)
+            self.assertTrue(any("dead link" in e for e in errors), errors)
+            self.assertTrue(any("dead anchor" in e for e in errors), errors)
+
+
+class AdversarialNumericTest(unittest.TestCase):
+    """Reviewer probes: malformed numbers error, never crash."""
+
+    def test_coverage_module_string_and_list_leaves(self):
+        for bad in ("5", [5], {"x": 1}, -1, 10 ** 400, math.inf, math.nan):
+            d = load_raw()
+            d["coverage"]["modules"][0]["statements"] = bad
+            errors = report_pack.validate_report(d)
+            self.assertTrue(any("coverage.modules" in e for e in errors),
+                            (bad, errors))
+            d = load_raw()
+            d["coverage"]["modules"][0]["missed"] = bad
+            self.assertTrue(report_pack.validate_report(d), bad)
+
+    def test_huge_and_nonfinite_raw_numbers(self):
+        for bad in (10 ** 400, math.inf, -math.inf, math.nan):
+            d = load_raw()
+            d["metrics"]["tests_passed"] = bad
+            d["metrics"]["pass_rate_pct"] = bad
+            self.assertTrue(report_pack.validate_report(d), bad)
+            d = load_summary()
+            d["verdict"]["overall_score_100"] = bad
+            errors = report_pack.validate_summary(d, raw=load_raw())
+            self.assertTrue(any("overall_score_100" in e for e in errors),
+                            (bad, errors))
+            d = load_summary()
+            d["dashboard"]["overall_score_100"] = bad
+            d["dashboard"]["coverage_pct"] = bad
+            errors = report_pack.validate_summary(d, raw=load_raw())
+            self.assertTrue(any("dashboard" in e for e in errors),
+                            (bad, errors))
+            d = load_summary()
+            d["categories"][0]["points"] = bad
+            self.assertTrue(report_pack.validate_summary(d), bad)
+
+
+class GateCapOmissionTest(unittest.TestCase):
+    def test_p0_omission_bypass_fails(self):
+        # Reviewer probe: findings=[], documentation fixed, overall 87,
+        # gate ready -- but raw still holds the P0.
+        d = load_summary()
+        d["findings"] = []
+        for c in d["categories"]:
+            if c["id"] == "documentation_gate_honesty":
+                c["points"] = c["weight"]
+                c["pct"] = 100.0
+                c["status"] = "pass"
+        total = sum(c["points"] for c in d["categories"])
+        d["verdict"]["overall_score_100"] = total
+        d["dashboard"]["overall_score_100"] = total
+        d["dashboard"]["score_documentation_gate_honesty_pct"] = 100.0
+        d["dashboard"]["categories_pass"] = 5
+        d["dashboard"]["categories_fail"] = 0
+        d["dashboard"]["findings_p0"] = 0
+        d["dashboard"]["findings_p1"] = 0
+        d["verdict"]["gate_readiness_status"] = "ready"
+        d["dashboard"]["gate_readiness_status"] = "ready"
+        d["dashboard"]["gate_ready"] = True
+        errors = report_pack.validate_summary(d, raw=load_raw())
+        self.assertTrue(any("gate cap" in e for e in errors), errors)
+        self.assertTrue(any("findings P0 count" in e for e in errors), errors)
+
+    def test_dashboard_core_keys_and_gate_consistency(self):
+        for key in report_pack.DASHBOARD_REQUIRED_KEYS:
+            d = load_summary()
+            del d["dashboard"][key]
+            errors = report_pack.validate_summary(d)
+            self.assertTrue(any(key in e for e in errors), (key, errors))
+        d = load_summary()  # not_ready but gate_ready true
+        d["dashboard"]["gate_ready"] = True
+        errors = report_pack.validate_summary(d)
+        self.assertTrue(any("gate_ready" in e for e in errors), errors)
+        d = load_summary()  # ready but gate_ready false (cap aside)
+        d["findings"] = [f for f in d["findings"]
+                         if f.get("priority") != "P0"]
+        d["dashboard"]["findings_p0"] = 0
+        for c in d["categories"]:
+            if c["id"] == "documentation_gate_honesty":
+                c["status"] = "warn"
+        d["verdict"]["gate_readiness_status"] = "ready"
+        d["dashboard"]["gate_readiness_status"] = "ready"
+        d["dashboard"]["gate_ready"] = False
+        errors = report_pack.validate_summary(d)
+        self.assertTrue(any("inconsistent" in e for e in errors), errors)
+
+    def test_warnings_and_label_app_only_cross_check(self):
+        raw = load_raw()
+        raw["metrics"]["warnings_per_run"] = 1342
+        d = load_summary()
+        d["dashboard"]["warnings_per_run"] = 0
+        d["dashboard"]["verdict_app_only"] = "Weak"
+        errors = report_pack.validate_summary(d, raw=raw)
+        self.assertTrue(any("warnings_per_run" in e for e in errors), errors)
+        self.assertTrue(any("verdict_app_only" in e for e in errors), errors)
+
+    def test_checks_and_gate_rows_must_be_strings(self):
+        d = load_summary()
+        d["checks"]["passed"][0]["id"] = 7
+        d["checks"]["failed"][0]["title"] = ["x"]
+        d["gate"]["checks"][0]["threshold"] = 90
+        errors = report_pack.validate_summary(d)
+        self.assertTrue(any("checks.passed" in e for e in errors), errors)
+        self.assertTrue(any("checks.failed" in e for e in errors), errors)
+        self.assertTrue(any("gate.checks" in e for e in errors), errors)
+
+    def test_skeleton_dashboard_keys_match_example(self):
+        skel = json.loads(SUMMARY_SKELETON.read_text())
+        self.assertEqual(sorted(skel["dashboard"]),
+                         sorted(load_summary()["dashboard"]))
+        self.assertEqual(len(skel["dashboard"]), 53)
+
+
+class PackRoundTripTest(unittest.TestCase):
+    def _scaffold(self, td):
+        src = Path(td) / "src"
+        self.assertEqual(report_pack.scaffold(src), [])
+        return src
+
+    def test_split_pack_without_readme_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = self._scaffold(td)
+            packed = Path(td) / "packed"
+            errors = report_pack.pack(src / "mds", EXAMPLE_RAW, packed,
+                                      summary_file=EXAMPLE_SUMMARY)
+            self.assertTrue(any("--readme" in e for e in errors), errors)
+            self.assertFalse(packed.exists())
+
+    def test_pack_dead_links_fail_and_leave_no_output(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = self._scaffold(td)
+            page = src / "mds" / "summaries.md"
+            page.write_text(page.read_text()
+                            + "\n[Nope](../json/nope.json)\n")
+            packed = Path(td) / "packed"
+            errors = report_pack.pack(
+                src / "mds", EXAMPLE_RAW, packed,
+                summary_file=EXAMPLE_SUMMARY, readme_file=src / "README.md")
+            self.assertTrue(any("dead link" in e for e in errors), errors)
+            self.assertFalse(packed.exists())
+        with tempfile.TemporaryDirectory() as td:
+            src = self._scaffold(td)
+            readme = src / "README.md"
+            readme.write_text(readme.read_text()
+                              + "\n[Gone](mds/no-such.md)\n")
+            packed = Path(td) / "packed"
+            errors = report_pack.pack(
+                src / "mds", EXAMPLE_RAW, packed,
+                summary_file=EXAMPLE_SUMMARY, readme_file=readme)
+            self.assertTrue(any("dead link" in e for e in errors), errors)
+            self.assertFalse(packed.exists())
+
+    def test_reference_html_links_and_tilde_fence(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = self._scaffold(td)
+            page = src / "mds" / "summaries.md"
+            page.write_text(page.read_text() + (
+                "\n[Findings][f] and [toc][] and "
+                '<a href="mutations.md">Mutations</a>\n'
+                "\n[f]: findings.md\n[toc]: toc.md\n"
+                "\n~~~\n[not a link](missing.md)\n~~~\n"))
+            self.assertEqual(
+                report_pack.validate_md_dir(src / "mds", report_root=src),
+                [])
+            page.write_text(page.read_text().replace(
+                "[f]: findings.md", "[f]: no-such.md"))
+            errors = report_pack.validate_md_dir(src / "mds",
+                                                 report_root=src)
+            self.assertTrue(any("dead link" in e for e in errors), errors)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,1361 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-21T03:26:08.275Z",
+  "repo": {
+    "name": "example-service",
+    "commit": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "audit_sequence": 3,
+  "snapshot_kind": "REAUDIT_ORIGINAL",
+  "audit": {
+    "method": "toolkit AGENT.md playbook with pinned pstack skills and local OpenSpec CLI",
+    "mutation_set_id": "M01-M13 run 1 set, strings verbatim",
+    "thresholds_summary": "Strong requires zero survived sampled high-risk mutations, no zero-test area, no unexplained skip. Thresholds recorded before mutation runs in run 3 decisions.tsv.",
+    "toolkit_name": "audit-repo-unittest toolkit"
+  },
+  "verdict": {
+    "label": "Useful with important gaps",
+    "label_app_only": "Useful with important gaps",
+    "label_app_only_basis": "Corrected at CP-DELIVERABLE: excluding CI workflow scripts changes no app finding. Run 3 app numbers (10 of 13 sampled mutations survived, app/service/__main__.py at 0 percent coverage, 1 skipped test) fail every Strong bar even on app code alone. The Strong label in REPORT-3 and earlier deliverable drafts copied the run 2 expanded-suite justification and was wrong for this snapshot. Run 2 history row 2 keeps its own app-only Strong because its numbers differ (115 executed, 0 skipped, 13 of 13 killed, 99 percent).",
+    "score_indicative": {
+      "overall_10": 6,
+      "overall_is_official": false,
+      "overall_basis": "Judgment translation of the qualitative verdict, requested by the owner in chat after run 1 and referenced again in run 2 REPORT-2.md line 24 (was about 6/10 before enhancement). Run 3 counts match run 1 exactly, so the same translation applies. Not a measured audit output.",
+      "app_only_10": null,
+      "app_only_is_official": false,
+      "app_only_basis": "No numeric app-only score was assigned for run 3. The run 2 addendum values (overall about 8/10, app-only about 9/10) belong to the enhanced suite and are not copied here."
+    },
+    "verdict_scale_enum": [
+      "No tests",
+      "Decorative",
+      "Weak",
+      "Useful with important gaps",
+      "Strong"
+    ]
+  },
+  "metrics": {
+    "tests_total_defined": 46,
+    "tests_executed": 45,
+    "tests_passed": 45,
+    "tests_failed": 0,
+    "tests_skipped": 1,
+    "pass_rate_pct": 100.0,
+    "pass_rate_of_defined_pct": 97.8,
+    "assertions": 116,
+    "assertions_source": "Run 1 AST static count on identical commit 0123456789abcdef0123456789abcdef01234567; run 3 logs do not recount assertions. Value carried with provenance, not re-measured in run 3.",
+    "baseline_runs": 3,
+    "flaky_runs_observed": 0,
+    "duration_seconds_median": 0.14,
+    "duration_source": "Median of run 3 baseline run durations 0.15, 0.14, 0.14 seconds from baseline logs."
+  },
+  "coverage": {
+    "tool": "pytest-cov",
+    "statements_total": 514,
+    "statements_missed": 43,
+    "coverage_pct": 92.0,
+    "modules": [
+      {
+        "path": "app/controllers/main.py",
+        "statements": 8,
+        "missed": 4,
+        "pct": 50.0,
+        "missed_lines": [
+          6,
+          7,
+          11,
+          12
+        ]
+      },
+      {
+        "path": "app/main.py",
+        "statements": 41,
+        "missed": 0,
+        "pct": 100.0,
+        "missed_lines": []
+      },
+      {
+        "path": "app/service/__init__.py",
+        "statements": 11,
+        "missed": 0,
+        "pct": 100.0,
+        "missed_lines": []
+      },
+      {
+        "path": "app/service/__main__.py",
+        "statements": 14,
+        "missed": 14,
+        "pct": 0.0,
+        "missed_lines": [
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30
+        ]
+      },
+      {
+        "path": "app/service/auth.py",
+        "statements": 40,
+        "missed": 0,
+        "pct": 100.0,
+        "missed_lines": []
+      },
+      {
+        "path": "app/service/config.py",
+        "statements": 26,
+        "missed": 1,
+        "pct": 96.0,
+        "missed_lines": [
+          43
+        ]
+      },
+      {
+        "path": "app/service/errors.py",
+        "statements": 39,
+        "missed": 2,
+        "pct": 95.0,
+        "missed_lines": [
+          22,
+          43
+        ]
+      },
+      {
+        "path": "app/service/protocol.py",
+        "statements": 72,
+        "missed": 8,
+        "pct": 89.0,
+        "missed_lines": [
+          48,
+          63,
+          68,
+          84,
+          103,
+          106,
+          117,
+          118
+        ]
+      },
+      {
+        "path": "app/service/registry.py",
+        "statements": 55,
+        "missed": 5,
+        "pct": 91.0,
+        "missed_lines": [
+          47,
+          49,
+          72,
+          84,
+          95
+        ]
+      },
+      {
+        "path": "app/service/storage.py",
+        "statements": 37,
+        "missed": 0,
+        "pct": 100.0,
+        "missed_lines": []
+      },
+      {
+        "path": "app/service/tools/__init__.py",
+        "statements": 10,
+        "missed": 0,
+        "pct": 100.0,
+        "missed_lines": []
+      },
+      {
+        "path": "app/service/tools/common.py",
+        "statements": 17,
+        "missed": 0,
+        "pct": 100.0,
+        "missed_lines": []
+      },
+      {
+        "path": "app/service/tools/feature_a.py",
+        "statements": 22,
+        "missed": 0,
+        "pct": 100.0,
+        "missed_lines": []
+      },
+      {
+        "path": "app/service/tools/feature_b.py",
+        "statements": 13,
+        "missed": 0,
+        "pct": 100.0,
+        "missed_lines": []
+      },
+      {
+        "path": "app/service/tools/feature_c.py",
+        "statements": 22,
+        "missed": 0,
+        "pct": 100.0,
+        "missed_lines": []
+      },
+      {
+        "path": "app/service/transports/__init__.py",
+        "statements": 0,
+        "missed": 0,
+        "pct": 100.0,
+        "missed_lines": []
+      },
+      {
+        "path": "app/service/transports/http.py",
+        "statements": 35,
+        "missed": 0,
+        "pct": 100.0,
+        "missed_lines": []
+      },
+      {
+        "path": "app/service/transports/stdio.py",
+        "statements": 17,
+        "missed": 1,
+        "pct": 94.0,
+        "missed_lines": [
+          18
+        ]
+      },
+      {
+        "path": "app/models/User.py",
+        "statements": 7,
+        "missed": 1,
+        "pct": 86.0,
+        "missed_lines": [
+          8
+        ]
+      },
+      {
+        "path": "app/routes/__init__.py",
+        "statements": 3,
+        "missed": 0,
+        "pct": 100.0,
+        "missed_lines": []
+      },
+      {
+        "path": "app/routes/main.py",
+        "statements": 25,
+        "missed": 7,
+        "pct": 72.0,
+        "missed_lines": [
+          17,
+          18,
+          19,
+          24,
+          29,
+          34,
+          39
+        ]
+      }
+    ]
+  },
+  "test_quality": {
+    "strengths": [
+      "Exact assertions on error codes, translated strings, fallback flags, and echo fields in core service tests",
+      "No mocking of the code under test; real app through test client, real dispatcher, real JSON files, tmp_path storage files, StringIO stdio",
+      "Deterministic fast suite: about 0.14 seconds, no sleeps, no network, no clock dependence",
+      "Auth tested at unit level and HTTP level"
+    ],
+    "weaknesses": [
+      "tests/test_calculation.py asserts a constant fixture and skips one case forever; guards no app behaviour (tests/test_calculation.py:8)",
+      "tests/test_apis.py asserts a substring of / with no status check",
+      "Most tests labelled unit run through HTTP as integration tests; levels unlabelled in CI naming",
+      "Tool tests assert shipped dummy data values, so data edits turn tests red for content reasons",
+      "Session scoped app fixtures share one app object across the suite",
+      "Dead autouse fixture in tests/test_service_auth.py lines 76 to 79 (run 3 line numbers before rollback cleanup)",
+      "Alias and language coverage stops at hk and zh-HK examples; many error branches carry zero coverage"
+    ]
+  },
+  "mutations": {
+    "total_sampled": 13,
+    "killed": 3,
+    "survived": 10,
+    "infra_error": 0,
+    "timeout": 0,
+    "kill_rate_pct": 23.1,
+    "kill_rate_of_sampled_pct": 23.1,
+    "kill_rate_formula": "killed/(killed+survived)*100 for kill_rate_pct; killed/total_sampled*100 for kill_rate_of_sampled_pct. Equal here only because infra_error and timeout are zero.",
+    "results": [
+      {
+        "id": "M01",
+        "behaviour": "POST /methods returns Hello POST (GET returns Hello GET)",
+        "break_applied": "POST branch never taken",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": 0,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "PROVEN_RED_GREEN",
+        "prototype": {
+          "test_name": "test_methods_get_and_post",
+          "green_on_original": true,
+          "red_on_mutant": true,
+          "single_failure": true
+        }
+      },
+      {
+        "id": "M02",
+        "behaviour": "GET /employees/<id> echoes requested id",
+        "break_applied": "always return id 0",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": 0,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "PROVEN_RED_GREEN",
+        "prototype": {
+          "test_name": "test_employee_echoes_id_and_usernames",
+          "green_on_original": true,
+          "red_on_mutant": true,
+          "single_failure": true
+        }
+      },
+      {
+        "id": "M03",
+        "behaviour": "X-API-Key takes precedence over Authorization Bearer when both present",
+        "break_applied": "ignore X-API-Key header entirely",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": 29,
+        "failing_tests": [
+          "tests/test_service_auth.py::test_valid_x_api_key_is_accepted",
+          "tests/test_service_auth.py::test_multiple_configured_keys_are_accepted",
+          "tests/test_service_auth.py::test_extract_api_key_unit",
+          "tests/test_service_protocol.py::test_initialize_negotiates_supported_version",
+          "tests/test_service_protocol.py::test_initialize_unknown_version_falls_back_to_latest",
+          "tests/test_service_protocol.py::test_ping",
+          "tests/test_service_protocol.py::test_tools_list_advertises_three_tools",
+          "tests/test_service_protocol.py::test_unknown_method_is_method_not_found",
+          "tests/test_service_protocol.py::test_unknown_tool_is_invalid_params",
+          "tests/test_service_protocol.py::test_missing_required_argument_is_invalid_params",
+          "tests/test_service_protocol.py::test_wrong_argument_type_is_invalid_params",
+          "tests/test_service_protocol.py::test_extra_argument_is_invalid_params",
+          "tests/test_service_protocol.py::test_notification_gets_no_response",
+          "tests/test_service_protocol.py::test_invalid_json_body_is_parse_error",
+          "tests/test_service_protocol.py::test_non_jsonrpc_payload_is_invalid_request",
+          "tests/test_service_protocol.py::test_batch_request_is_rejected",
+          "tests/test_service_tools.py::test_get_weather_hong_kong",
+          "tests/test_service_tools.py::test_get_weather_alias_and_case_normalised",
+          "tests/test_service_tools.py::test_get_weather_unknown_location_is_tool_error",
+          "tests/test_service_tools.py::test_get_news_exact_location_and_language",
+          "tests/test_service_tools.py::test_get_news_language_alias_normalised",
+          "tests/test_service_tools.py::test_get_news_falls_back_to_english",
+          "tests/test_service_tools.py::test_get_news_unsupported_language_is_tool_error",
+          "tests/test_service_tools.py::test_get_news_unknown_location_is_tool_error",
+          "tests/test_service_tools.py::test_translate_exact_phrase_to_english",
+          "tests/test_service_tools.py::test_translate_english_to_traditional_chinese_via_alias",
+          "tests/test_service_tools.py::test_translate_partial_phrase_replacement",
+          "tests/test_service_tools.py::test_translate_unknown_content_returned_unchanged",
+          "tests/test_service_tools.py::test_translate_unsupported_language_is_tool_error"
+        ],
+        "caught_by": [
+          "test_extract_api_key_unit",
+          "test_valid_x_api_key_is_accepted"
+        ],
+        "prototype_status": "NOT_APPLICABLE_KILLED",
+        "prototype": null
+      },
+      {
+        "id": "M04",
+        "behaviour": "stdio entry point refuses to start with no API key configured (exit 2)",
+        "break_applied": "remove fail-closed check",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": 0,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "PROVEN_RED_GREEN",
+        "prototype": {
+          "test_name": "test_stdio_main_refuses_to_start_without_key",
+          "green_on_original": true,
+          "red_on_mutant": true,
+          "single_failure": true
+        }
+      },
+      {
+        "id": "M05",
+        "behaviour": "SERVICE_NAME env var overrides default server name",
+        "break_applied": "ignore SERVICE_NAME env",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": 0,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "PROVEN_RED_GREEN",
+        "prototype": {
+          "test_name": "test_service_config_env_overrides_defaults",
+          "green_on_original": true,
+          "red_on_mutant": true,
+          "single_failure": true
+        }
+      },
+      {
+        "id": "M06",
+        "behaviour": "get_news fallback when en absent picks first sorted language",
+        "break_applied": "pick last sorted language instead of first",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": 0,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "PROVEN_RED_GREEN",
+        "prototype": {
+          "test_name": "test_get_news_fallback_without_english",
+          "green_on_original": true,
+          "red_on_mutant": true,
+          "single_failure": true
+        }
+      },
+      {
+        "id": "M07",
+        "behaviour": "translate partial replacement is longest-phrase-first",
+        "break_applied": "sort shortest-first",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": 0,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "PROVEN_RED_GREEN",
+        "prototype": {
+          "test_name": "test_translate_partial_replaces_longest_first",
+          "green_on_original": true,
+          "red_on_mutant": true,
+          "single_failure": true
+        }
+      },
+      {
+        "id": "M08",
+        "behaviour": "Location alias Tokyo (any case) resolves to TYO",
+        "break_applied": "remove TOKYO alias",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": 0,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "PROVEN_RED_GREEN",
+        "prototype": {
+          "test_name": "test_get_weather_tokyo_alias",
+          "green_on_original": true,
+          "red_on_mutant": true,
+          "single_failure": true
+        }
+      },
+      {
+        "id": "M09",
+        "behaviour": "Whitespace-only string arg rejected by minLength (stripped)",
+        "break_applied": "measure unstripped length",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": 0,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "PROVEN_RED_GREEN",
+        "prototype": {
+          "test_name": "test_whitespace_only_location_is_invalid_params",
+          "green_on_original": true,
+          "red_on_mutant": true,
+          "single_failure": true
+        }
+      },
+      {
+        "id": "M10",
+        "behaviour": "Error notification (no id) produces no response",
+        "break_applied": "do not suppress JsonRpcError for notifications",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": 0,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "PROVEN_RED_GREEN",
+        "prototype": {
+          "test_name": "test_error_notification_gets_no_response",
+          "green_on_original": true,
+          "red_on_mutant": true,
+          "single_failure": true
+        }
+      },
+      {
+        "id": "M11",
+        "behaviour": "Storage cache refreshes when file mtime changes",
+        "break_applied": "ignore mtime, always return cached data",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": 1,
+        "failing_tests": [
+          "tests/test_service_transports.py::test_storage_reloads_when_file_changes"
+        ],
+        "caught_by": [
+          "test_storage_reloads_when_file_changes"
+        ],
+        "prototype_status": "NOT_APPLICABLE_KILLED",
+        "prototype": null
+      },
+      {
+        "id": "M12",
+        "behaviour": "Service blueprint exempt from CSRF (API-key clients have no CSRF token)",
+        "break_applied": "remove csrf.exempt for Service blueprint",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": 33,
+        "failing_tests": [
+          "tests/test_service_auth.py::test_missing_api_key_is_rejected",
+          "tests/test_service_auth.py::test_wrong_api_key_is_rejected",
+          "tests/test_service_auth.py::test_valid_x_api_key_is_accepted",
+          "tests/test_service_auth.py::test_valid_bearer_token_is_accepted",
+          "tests/test_service_auth.py::test_non_bearer_authorization_scheme_is_rejected",
+          "tests/test_service_auth.py::test_multiple_configured_keys_are_accepted",
+          "tests/test_service_auth.py::test_no_keys_configured_fails_closed",
+          "tests/test_service_protocol.py::test_initialize_negotiates_supported_version",
+          "tests/test_service_protocol.py::test_initialize_unknown_version_falls_back_to_latest",
+          "tests/test_service_protocol.py::test_ping",
+          "tests/test_service_protocol.py::test_tools_list_advertises_three_tools",
+          "tests/test_service_protocol.py::test_unknown_method_is_method_not_found",
+          "tests/test_service_protocol.py::test_unknown_tool_is_invalid_params",
+          "tests/test_service_protocol.py::test_missing_required_argument_is_invalid_params",
+          "tests/test_service_protocol.py::test_wrong_argument_type_is_invalid_params",
+          "tests/test_service_protocol.py::test_extra_argument_is_invalid_params",
+          "tests/test_service_protocol.py::test_notification_gets_no_response",
+          "tests/test_service_protocol.py::test_invalid_json_body_is_parse_error",
+          "tests/test_service_protocol.py::test_non_jsonrpc_payload_is_invalid_request",
+          "tests/test_service_protocol.py::test_batch_request_is_rejected",
+          "tests/test_service_tools.py::test_get_weather_hong_kong",
+          "tests/test_service_tools.py::test_get_weather_alias_and_case_normalised",
+          "tests/test_service_tools.py::test_get_weather_unknown_location_is_tool_error",
+          "tests/test_service_tools.py::test_get_news_exact_location_and_language",
+          "tests/test_service_tools.py::test_get_news_language_alias_normalised",
+          "tests/test_service_tools.py::test_get_news_falls_back_to_english",
+          "tests/test_service_tools.py::test_get_news_unsupported_language_is_tool_error",
+          "tests/test_service_tools.py::test_get_news_unknown_location_is_tool_error",
+          "tests/test_service_tools.py::test_translate_exact_phrase_to_english",
+          "tests/test_service_tools.py::test_translate_english_to_traditional_chinese_via_alias",
+          "tests/test_service_tools.py::test_translate_partial_phrase_replacement",
+          "tests/test_service_tools.py::test_translate_unknown_content_returned_unchanged",
+          "tests/test_service_tools.py::test_translate_unsupported_language_is_tool_error"
+        ],
+        "caught_by": [
+          "test_valid_x_api_key_is_accepted and 32 other HTTP tests with 400 responses"
+        ],
+        "prototype_status": "NOT_APPLICABLE_KILLED",
+        "prototype": null
+      },
+      {
+        "id": "M13",
+        "behaviour": "X-API-Key takes precedence over Authorization Bearer when both present (wrong X + correct Bearer rejected; correct X + wrong Bearer accepted)",
+        "break_applied": "check Bearer before X-API-Key (swap precedence)",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": 0,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "PROVEN_RED_GREEN",
+        "prototype": {
+          "test_name": "test_x_api_key_takes_precedence_over_bearer",
+          "green_on_original": true,
+          "red_on_mutant": true,
+          "single_failure": true
+        }
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "title": "Stdio entry point fail-closed check unguarded",
+      "area": "Service stdio entry point",
+      "behaviour": "python -m app.service refuses to start without SERVICE_API_KEY (app/service/__main__.py lines 17 to 23)",
+      "source_type": "DOCUMENTED",
+      "risk": "Server serves tools with no key configured, a fail-open path",
+      "priority": "P0",
+      "fixture_needed": "Patched serve function plus monkeypatched env isolation, prototype style",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "logs/mutations/summary.tsv",
+          "anchor": "M04 SURVIVED"
+        },
+        {
+          "base": "REPO",
+          "path": "app/service/__main__.py",
+          "anchor": "lines 17-23"
+        }
+      ],
+      "effect_if_broken": "Unauthenticated stdio tool serving",
+      "prototype_test": "test_stdio_main_refuses_to_start_without_key",
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F2",
+      "title": "Web routes except index have no tests",
+      "area": "Web routes and controllers",
+      "behaviour": "GET/POST /methods by method, /employees/<id> echo, /usernames list, /_health OK, /about template",
+      "source_type": "INFERRED",
+      "risk": "Wrong starter contract inherited by every consumer of this boilerplate",
+      "priority": "P1",
+      "fixture_needed": "CSRF-disabled fixture scoped to the /methods POST test only, monkeypatch restored",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "logs/mutations/summary.tsv",
+          "anchor": "M01 SURVIVED, M02 SURVIVED"
+        },
+        {
+          "base": "AUDIT3_EXP",
+          "path": "logs/baseline1.log",
+          "anchor": "coverage misses routes lines 17-19, 24, 29, 34, 39 and controllers lines 6, 7, 11, 12"
+        }
+      ],
+      "effect_if_broken": "Silent wrong responses on five routes; CI smoke asserts no bodies",
+      "prototype_test": "test_methods_get_and_post",
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F3",
+      "title": "Auth header precedence unguarded",
+      "area": "Service auth",
+      "behaviour": "X-API-Key wins over Authorization Bearer when both headers present (app/service/auth.py lines 54 to 56)",
+      "source_type": "INFERRED",
+      "risk": "Primary credential ignored when both headers sent",
+      "priority": "P1",
+      "fixture_needed": "None beyond existing fixtures; dual-header dict is the whole setup",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "logs/mutations/summary.tsv",
+          "anchor": "M13 SURVIVED"
+        },
+        {
+          "base": "AUDIT1_EXP",
+          "path": "logs/mutations-m13-clean2/summary.tsv",
+          "anchor": "M13 SURVIVED clean rerun"
+        }
+      ],
+      "effect_if_broken": "Wrong X-API-Key plus correct Bearer accepted, or correct X-API-Key plus wrong Bearer rejected",
+      "prototype_test": "test_x_api_key_takes_precedence_over_bearer",
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F4",
+      "title": "News fallback without English unreachable on shipped data",
+      "area": "Service feature A",
+      "behaviour": "Fallback picks first sorted language when requested language and English both absent (feature_a.py line 36)",
+      "source_type": "INFERRED",
+      "risk": "Wrong-language articles returned silently for future locations without English",
+      "priority": "P1",
+      "fixture_needed": "Stub storage object injected through ToolContext with ja and zh-Hant articles only",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "logs/mutations/summary.tsv",
+          "anchor": "M06 SURVIVED"
+        },
+        {
+          "base": "REPO",
+          "path": "data/service/feature_a.json",
+          "anchor": "every location carries en"
+        }
+      ],
+      "effect_if_broken": "Wrong language articles with only fallback flag as signal",
+      "prototype_test": "test_get_news_fallback_without_english",
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F5",
+      "title": "Server name env override unguarded",
+      "area": "Service config",
+      "behaviour": "SERVICE_NAME, SERVICE_VERSION and SERVICE_DATA_DIR override defaults (config.py lines 40 to 47)",
+      "source_type": "DOCUMENTED",
+      "risk": "Deployment silently keeps default identity and data folder",
+      "priority": "P1",
+      "fixture_needed": "Env dict passed to ServiceConfig.from_env plus tmp_path for data dir",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "logs/mutations/summary.tsv",
+          "anchor": "M05 SURVIVED"
+        },
+        {
+          "base": "REPO",
+          "path": "tests/test_service_protocol.py",
+          "anchor": "line 23 asserts default name only"
+        }
+      ],
+      "effect_if_broken": "Wrong server identity served to clients",
+      "prototype_test": "test_service_config_env_overrides_defaults",
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F6",
+      "title": "Error notifications have no test",
+      "area": "JSON-RPC protocol",
+      "behaviour": "Dispatch returns None for notifications even on JsonRpcError (protocol.py lines 46 to 49)",
+      "source_type": "INFERRED",
+      "risk": "Error objects answered to notifications break JSON-RPC clients",
+      "priority": "P1",
+      "fixture_needed": "None beyond existing fixtures; notification request with no id",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "logs/mutations/summary.tsv",
+          "anchor": "M10 SURVIVED"
+        },
+        {
+          "base": "AUDIT3_EXP",
+          "path": "logs/baseline1.log",
+          "anchor": "protocol.py missed line 48"
+        }
+      ],
+      "effect_if_broken": "Protocol violation on malformed notifications",
+      "prototype_test": "test_error_notification_gets_no_response",
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F7",
+      "title": "Translate longest-first ordering unobservable on shipped phrases",
+      "area": "Service feature C",
+      "behaviour": "Partial replacement runs longest-phrase-first (feature_c.py line 35)",
+      "source_type": "DOCUMENTED",
+      "risk": "Nested phrases translate wrongly after dummy data edits the README invites",
+      "priority": "P2",
+      "fixture_needed": "Stub storage with overlapping phrases AB and A",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "logs/mutations/summary.tsv",
+          "anchor": "M07 SURVIVED"
+        }
+      ],
+      "effect_if_broken": "Wrong translated text on overlapping phrases",
+      "prototype_test": "test_translate_partial_replaces_longest_first",
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F8",
+      "title": "Alias enumeration only spot-checked",
+      "area": "Service common normalization",
+      "behaviour": "16 location aliases and 22 language aliases resolve to canonical codes (tools/common.py lines 5 to 48)",
+      "source_type": "DOCUMENTED",
+      "risk": "One documented alias breaks silently",
+      "priority": "P2",
+      "fixture_needed": "None for single-alias HTTP test; enumeration test needs a hard-coded expected alias table in the test",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "logs/mutations/summary.tsv",
+          "anchor": "M08 SURVIVED"
+        }
+      ],
+      "effect_if_broken": "Documented alias input returns location_not_found",
+      "prototype_test": "test_get_weather_tokyo_alias",
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F9",
+      "title": "Whitespace-only arguments bypass minLength undetected",
+      "area": "Registry validation",
+      "behaviour": "String length measured after stripping, three-space location returns -32602 (registry.py line 71)",
+      "source_type": "INFERRED",
+      "risk": "Blank input reaches handlers and changes error shape",
+      "priority": "P2",
+      "fixture_needed": "None beyond existing fixtures",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "logs/mutations/summary.tsv",
+          "anchor": "M09 SURVIVED"
+        }
+      ],
+      "effect_if_broken": "Blank location becomes tool domain error instead of protocol -32602",
+      "prototype_test": "test_whitespace_only_location_is_invalid_params",
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F10",
+      "title": "CI workflow scripts have no tests and swallow parse failures",
+      "area": "CI workflow",
+      "behaviour": "build.yml inline Python builds JUnit and LCOV summaries, packs zip, comments on PRs; parsers catch all exceptions",
+      "source_type": "DOCUMENTED",
+      "risk": "Test health report silently shows wrong counts",
+      "priority": "P2",
+      "fixture_needed": "Blocked on extraction: workflow code must move into a testable module first",
+      "evidence": [
+        {
+          "base": "REPO",
+          "path": ".github/workflows/build.yml",
+          "anchor": "three except Exception pass parser blocks"
+        },
+        {
+          "base": "AUDIT3_EXP",
+          "path": "REPORT-3.md",
+          "anchor": "finding F10"
+        }
+      ],
+      "effect_if_broken": "Silent wrong test and coverage reporting in CI",
+      "prototype_test": null,
+      "status_headline": "OPEN",
+      "status_app_only": "OUT_OF_SCOPE"
+    }
+  ],
+  "owner_decisions": [
+    {
+      "id": "OD1",
+      "topic": "POST /methods CSRF intent: browser form contract or API contract",
+      "related_findings": [
+        "F2"
+      ],
+      "decision_needed": "Owner decides whether tokenless POST should stay 400 or route should be exempt like /service, before any test locks the behaviour",
+      "test_locking": "DO_NOT_LOCK_YET"
+    },
+    {
+      "id": "OD2",
+      "topic": "Auth whitespace handling differs by layer",
+      "related_findings": [],
+      "decision_needed": "Unit authenticate rejects trailing space while HTTP extractor strips it. Owner picks one contract before tests lock either behaviour. Adjacent to F3 auth area.",
+      "test_locking": "DO_NOT_LOCK_YET"
+    },
+    {
+      "id": "OD3",
+      "topic": "get_news check order when language and location are both bad",
+      "related_findings": [
+        "F4"
+      ],
+      "decision_needed": "Current inferred order returns unsupported_language first. Owner confirms intent before a precedence test locks it.",
+      "test_locking": "DO_NOT_LOCK_YET"
+    },
+    {
+      "id": "OD4",
+      "topic": "Required argument None message contract",
+      "related_findings": [],
+      "decision_needed": "None returns -32602 via type check with a different message than missing. Owner decides whether message text is contract.",
+      "test_locking": "DO_NOT_LOCK_YET"
+    },
+    {
+      "id": "OD5",
+      "topic": "Bool exclusion in integer and number type checks",
+      "related_findings": [],
+      "decision_needed": "No registered tool uses integer or number types, so the guard is unreachable today. Owner decides dead code versus future-proofing.",
+      "test_locking": "DO_NOT_LOCK_YET"
+    }
+  ],
+  "suggestions": [
+    {
+      "priority": "P0",
+      "title": "Add stdio fail-closed test",
+      "finding_ids": [
+        "F1"
+      ],
+      "owner_decision_ids": [],
+      "test_names": [
+        "test_stdio_main_refuses_to_start_without_key"
+      ],
+      "prototype_status": "PROVEN"
+    },
+    {
+      "priority": "P1",
+      "title": "Add dual-header precedence test",
+      "finding_ids": [
+        "F3"
+      ],
+      "owner_decision_ids": [],
+      "test_names": [
+        "test_x_api_key_takes_precedence_over_bearer"
+      ],
+      "prototype_status": "PROVEN"
+    },
+    {
+      "priority": "P1",
+      "title": "Add error notification suppression test",
+      "finding_ids": [
+        "F6"
+      ],
+      "owner_decision_ids": [],
+      "test_names": [
+        "test_error_notification_gets_no_response"
+      ],
+      "prototype_status": "PROVEN"
+    },
+    {
+      "priority": "P1",
+      "title": "Add malformed request tests: non-object params, missing tool name, missing method, non-object payload",
+      "finding_ids": [
+        "F6"
+      ],
+      "owner_decision_ids": [],
+      "test_names": [],
+      "prototype_status": "NONE"
+    },
+    {
+      "priority": "P1",
+      "title": "Add stub-storage news fallback test without English",
+      "finding_ids": [
+        "F4"
+      ],
+      "owner_decision_ids": [
+        "OD3"
+      ],
+      "test_names": [
+        "test_get_news_fallback_without_english"
+      ],
+      "prototype_status": "PROVEN"
+    },
+    {
+      "priority": "P1",
+      "title": "Add web route tests for /methods, /employees, /usernames",
+      "finding_ids": [
+        "F2"
+      ],
+      "owner_decision_ids": [
+        "OD1"
+      ],
+      "test_names": [
+        "test_methods_get_and_post",
+        "test_employee_echoes_id_and_usernames"
+      ],
+      "prototype_status": "PROVEN"
+    },
+    {
+      "priority": "P1",
+      "title": "Extend web tests to /_health, /about, Cache-Control header",
+      "finding_ids": [
+        "F2"
+      ],
+      "owner_decision_ids": [],
+      "test_names": [],
+      "prototype_status": "GREEN_ONLY"
+    },
+    {
+      "priority": "P1",
+      "title": "Add config override tests for name, version, data dir, plus serverInfo version assertion",
+      "finding_ids": [
+        "F5"
+      ],
+      "owner_decision_ids": [],
+      "test_names": [
+        "test_service_config_env_overrides_defaults"
+      ],
+      "prototype_status": "PROVEN"
+    },
+    {
+      "priority": "P2",
+      "title": "Add stub-phrase translate longest-first test",
+      "finding_ids": [
+        "F7"
+      ],
+      "owner_decision_ids": [],
+      "test_names": [
+        "test_translate_partial_replaces_longest_first"
+      ],
+      "prototype_status": "PROVEN"
+    },
+    {
+      "priority": "P2",
+      "title": "Parametrize alias tables against hard-coded expected tables",
+      "finding_ids": [
+        "F8"
+      ],
+      "owner_decision_ids": [],
+      "test_names": [
+        "test_get_weather_tokyo_alias"
+      ],
+      "prototype_status": "PROVEN"
+    },
+    {
+      "priority": "P2",
+      "title": "Add blank and whitespace argument cases per tool",
+      "finding_ids": [
+        "F9"
+      ],
+      "owner_decision_ids": [],
+      "test_names": [
+        "test_whitespace_only_location_is_invalid_params"
+      ],
+      "prototype_status": "PROVEN"
+    },
+    {
+      "priority": "P2",
+      "title": "Remove divby13 placeholder tests and input_value fixture; remove dead auth fixture",
+      "finding_ids": [],
+      "owner_decision_ids": [],
+      "test_names": [],
+      "prototype_status": "NONE"
+    },
+    {
+      "priority": "P2",
+      "title": "Extract workflow report builders into a tested module; let parse errors fail the step",
+      "finding_ids": [
+        "F10"
+      ],
+      "owner_decision_ids": [],
+      "test_names": [],
+      "prototype_status": "NONE"
+    }
+  ],
+  "inventory_summary": {
+    "counting_method": "Data rows in the run 1 behaviour-inventory.md table. with_no_test counts rows whose evidence cell contains the text none found. The substring method is narrow: four further rows start with none variants (none in pytest, none;) without the word found.",
+    "behaviours_total": 67,
+    "behaviours_with_no_test": 21,
+    "areas": [
+      {
+        "area": "W",
+        "behaviours": 10,
+        "with_no_test": 7
+      },
+      {
+        "area": "H",
+        "behaviours": 10,
+        "with_no_test": 2
+      },
+      {
+        "area": "P",
+        "behaviours": 12,
+        "with_no_test": 4
+      },
+      {
+        "area": "R",
+        "behaviours": 7,
+        "with_no_test": 3
+      },
+      {
+        "area": "A",
+        "behaviours": 2,
+        "with_no_test": 0
+      },
+      {
+        "area": "C",
+        "behaviours": 3,
+        "with_no_test": 3
+      },
+      {
+        "area": "S",
+        "behaviours": 4,
+        "with_no_test": 0
+      },
+      {
+        "area": "T",
+        "behaviours": 13,
+        "with_no_test": 1
+      },
+      {
+        "area": "SIO",
+        "behaviours": 2,
+        "with_no_test": 1
+      },
+      {
+        "area": "CI",
+        "behaviours": 2,
+        "with_no_test": 0
+      },
+      {
+        "area": "M",
+        "behaviours": 1,
+        "with_no_test": 0
+      },
+      {
+        "area": "X",
+        "behaviours": 1,
+        "with_no_test": 0
+      }
+    ],
+    "prose_discrepancy_note": "Run 1 and run 3 prose say 49 behaviours. The stated row-count method gives 67. Json uses the method count."
+  },
+  "history": [
+    {
+      "audit_sequence": 1,
+      "audit_id": "example-run-1",
+      "date": "2026-12-20",
+      "snapshot_kind": "ORIGINAL",
+      "commit_app": "0123456789abcdef0123456789abcdef01234567",
+      "commit_tests": "0123456789abcdef0123456789abcdef01234567",
+      "verdict_overall": "Useful with important gaps",
+      "verdict_app_only": null,
+      "tests_total_defined": 46,
+      "tests_executed": 45,
+      "tests_passed": 45,
+      "tests_failed": 0,
+      "tests_skipped": 1,
+      "pass_rate_pct": 100.0,
+      "pass_rate_of_defined_pct": 97.8,
+      "coverage_pct": 92.0,
+      "mutations_total": 13,
+      "mutations_killed": 3,
+      "mutations_survived": 10,
+      "kill_rate_pct": 23.1,
+      "kill_rate_of_sampled_pct": 23.1,
+      "note": "Original audit. M13 verdict from clean rerun logs/mutations-m13-clean2; first M13 run discarded for stale bytecode."
+    },
+    {
+      "audit_sequence": 2,
+      "audit_id": "example-run-2",
+      "date": "2026-12-21",
+      "snapshot_kind": "ENHANCED_UNCOMMITTED_WORKTREE",
+      "commit_app": "0123456789abcdef0123456789abcdef01234567",
+      "commit_tests": null,
+      "verdict_overall": "Useful with important gaps",
+      "verdict_app_only": "Strong",
+      "tests_total_defined": 115,
+      "tests_executed": 115,
+      "tests_passed": 115,
+      "tests_failed": 0,
+      "tests_skipped": 0,
+      "pass_rate_pct": 100.0,
+      "pass_rate_of_defined_pct": 100.0,
+      "coverage_pct": 99.0,
+      "mutations_total": 13,
+      "mutations_killed": 13,
+      "mutations_survived": 0,
+      "kill_rate_pct": 100.0,
+      "kill_rate_of_sampled_pct": 100.0,
+      "note": "Enhanced tests in uncommitted working tree on same app commit. Overall label is the run 2 body verdict under run 1 counting rules; app-only Strong comes from the run 2 addendum scope decision excluding workflows. Not comparable as code trend: test snapshot differs."
+    },
+    {
+      "audit_sequence": 3,
+      "audit_id": "example-run-3",
+      "date": "2026-12-21",
+      "snapshot_kind": "REAUDIT_ORIGINAL",
+      "commit_app": "0123456789abcdef0123456789abcdef01234567",
+      "commit_tests": "0123456789abcdef0123456789abcdef01234567",
+      "verdict_overall": "Useful with important gaps",
+      "verdict_app_only": "Useful with important gaps",
+      "tests_total_defined": 46,
+      "tests_executed": 45,
+      "tests_passed": 45,
+      "tests_failed": 0,
+      "tests_skipped": 1,
+      "pass_rate_pct": 100.0,
+      "pass_rate_of_defined_pct": 97.8,
+      "coverage_pct": 92.0,
+      "mutations_total": 13,
+      "mutations_killed": 3,
+      "mutations_survived": 10,
+      "kill_rate_pct": 23.1,
+      "kill_rate_of_sampled_pct": 23.1,
+      "note": "Current report. Rolled-back original suite audited with pinned pstack skills and local OpenSpec. Numbers identical to run 1."
+    }
+  ],
+  "pstack_skills": [
+    {
+      "name": "interrogate",
+      "pinned_commit": "2222222222222222222222222222222222222222",
+      "how_used": "Core rules applied directly: findings only when a run proves them, kill logs rerun-checked. Arena fan-out not installed; checkpoint subagents used instead."
+    },
+    {
+      "name": "tdd",
+      "pinned_commit": "2222222222222222222222222222222222222222",
+      "how_used": "Qualified-test rubric only (fails-before, passes-after, narrowest check, prefer no bad test). Bug-fix workflow not applied: audit-only scope forbids fixes."
+    },
+    {
+      "name": "show-me-your-work",
+      "pinned_commit": "2222222222222222222222222222222222222222",
+      "how_used": "decisions.tsv written via vendored scripts/log.sh, append-only, one correction row supersedes a typo."
+    },
+    {
+      "name": "unslop",
+      "pinned_commit": "2222222222222222222222222222222222222222",
+      "how_used": "REPORT-3 and these mds writing pass: no em or en dashes, sentence case headings, banned-word check, straight quotes."
+    }
+  ],
+  "openspec": {
+    "cli_version": "2.4.1",
+    "pinned_commit": "1111111111111111111111111111111111111111",
+    "install_route": "Vendored local build with npm ignore-scripts plus manual build.js run. Curl-to-shell and global npm rejected.",
+    "used_in": "Sandbox copy only. Init after manifest proof with tools none and scope project.",
+    "changes": [
+      {
+        "name": "unit-test-audit",
+        "validate": "PASS"
+      },
+      {
+        "name": "audit-report-deliverable",
+        "validate": "PASS"
+      }
+    ]
+  },
+  "agent_communication": {
+    "marker_format": "Hybrid display: first use per phase in full pipe form [PSTACK USED | {skill} | {for what}] or [OPENSPEC USED | {command or phase} | {for what}]; later uses in same phase use registered short codes. Phase-end recap line lists skills used. Canonical records in decisions and this json always use full skill names.",
+    "marker_aliases": {
+      "pstack": {
+        "prove-it-works": "PU·prove",
+        "attack-the-premise": "PU·premise",
+        "interrogate": "PU·interrogate",
+        "tdd": "PU·tdd",
+        "unslop": "PU·unslop",
+        "show-me-your-work": "PU·log",
+        "sequence-verifiable-units": "PU·sequence",
+        "test-behavior-not-implementation": "PU·behavior",
+        "encode-lessons-in-structure": "PU·encode",
+        "explain-the-number": "PU·number",
+        "arena": "PU·arena"
+      },
+      "openspec": {
+        "init": "OS·init",
+        "propose": "OS·propose",
+        "validate": "OS·validate",
+        "archive": "OS·archive"
+      }
+    },
+    "applied_to": [
+      "main agent",
+      "checkpoint subagents"
+    ],
+    "rule": "Markers are emitted at point of use in conversation. A marker is a pointer, not proof: CP verifiers cross-check markers against logs, decision rows and artefacts. Missing or false markers are flagged at checkpoints. Short codes must exist in marker_aliases; first use per phase must be full form."
+  },
+  "checkpoints": [
+    {
+      "gate": "CP-A",
+      "result": "PASS",
+      "reviewer_session": "sha256:043c69010ffb",
+      "date": "2026-12-21",
+      "note": "Plan verification before rollback and installs."
+    },
+    {
+      "gate": "CP-B",
+      "result": "PASS",
+      "reviewer_session": "sha256:44d76761d706",
+      "date": "2026-12-21",
+      "note": "Setup verification: clean rollback, pinned vendors, sandbox openspec-only diff."
+    },
+    {
+      "gate": "CP-C",
+      "result": "PASS",
+      "reviewer_session": "sha256:b383568c8cd0",
+      "date": "2026-12-21",
+      "note": "Core results recomputed from logs before verdict writing."
+    },
+    {
+      "gate": "CP-REPORT",
+      "result": "PENDING",
+      "reviewer_session": null,
+      "date": null,
+      "note": "Run 3 report gate aliased CP-D in decisions prose. Standalone gate not run as its own session; its flawed app-only Strong paragraph was caught by CP-DELIVERABLE and superseded by a correction addendum at the end of REPORT-3.md, verified present in CP-DELIVERABLE recheck. Left PENDING here rather than claiming a gate that did not run."
+    },
+    {
+      "gate": "CP-DESIGN",
+      "result": "PASS",
+      "reviewer_session": "sha256:71bfdac069a3",
+      "date": "2026-12-21",
+      "note": "Deliverable design v2 verified after v1 FAIL on 8 must-fix items."
+    },
+    {
+      "gate": "CP-DELIVERABLE",
+      "result": "PASS",
+      "reviewer_session": "sha256:1bab77c1ddaa",
+      "date": "2026-12-21",
+      "note": "Deliverable verified after two fix rounds: v1 FAIL on app-only Strong copied from run 2, narrow FAIL on one stale history cell, then PASS on recheck. Verifier used pipe-format markers and reviewed by an independent reviewer."
+    }
+  ],
+  "same_vendor_reviewer_caveat": "Checkpoint reviewers are independent sessions on the same vendor as the main agent. Cross-vendor judging was not run and is not claimed.",
+  "limits": [
+    "Languages and framework tried: Python 3.11.14, pytest 7.4.4, a web framework from pinned requirements in a sandbox venv.",
+    "Mutation sample is 13 risk-selected breaks, identical across run 1 and run 3 for comparability. Tunnel vision risk recorded in candidate-mutations.md.",
+    "GitHub Actions itself never ran. Workflow findings rest on file reading and grep evidence.",
+    "Real stdio subprocess over OS pipes never ran; StringIO and patched serve stand in.",
+    "No .env file exists in the repo; dotenv loading rests on code reading.",
+    "Three baseline runs plus one fresh-clone probe show no flake. Three runs cannot prove absence of flake.",
+    "A survived mutation proves absence of a guard, never current broken behaviour."
+  ],
+  "evidence_index": [
+    {
+      "base": "AUDIT3_EXP",
+      "path": "REPORT-3.md",
+      "kind": "report"
+    },
+    {
+      "base": "AUDIT3_EXP",
+      "path": "logs/baseline1.log",
+      "kind": "log"
+    },
+    {
+      "base": "AUDIT3_EXP",
+      "path": "logs/baseline2.log",
+      "kind": "log"
+    },
+    {
+      "base": "AUDIT3_EXP",
+      "path": "logs/baseline3.log",
+      "kind": "log"
+    },
+    {
+      "base": "AUDIT3_EXP",
+      "path": "logs/fresh-clone-probe.log",
+      "kind": "log"
+    },
+    {
+      "base": "AUDIT3_EXP",
+      "path": "logs/mutations/summary.tsv",
+      "kind": "log"
+    },
+    {
+      "base": "AUDIT3_EXP",
+      "path": "logs/prototypes-green.log",
+      "kind": "log"
+    },
+    {
+      "base": "AUDIT3_EXP",
+      "path": "decisions.tsv",
+      "kind": "log"
+    },
+    {
+      "base": "AUDIT3_EXP",
+      "path": "evidence/original-manifest-after-rollback.txt",
+      "kind": "manifest"
+    },
+    {
+      "base": "AUDIT1_EXP",
+      "path": "REPORT.md",
+      "kind": "report"
+    },
+    {
+      "base": "AUDIT1_EXP",
+      "path": "behaviour-inventory.md",
+      "kind": "report"
+    },
+    {
+      "base": "AUDIT1_EXP",
+      "path": "logs/mutations-m13-clean2/summary.tsv",
+      "kind": "log"
+    },
+    {
+      "base": "AUDIT2_EXP",
+      "path": "REPORT-2.md",
+      "kind": "report"
+    },
+    {
+      "base": "AUDIT2_EXP",
+      "path": "logs/mutations/summary.tsv",
+      "kind": "log"
+    },
+    {
+      "base": "REPO",
+      "path": ".github/workflows/build.yml",
+      "kind": "config"
+    },
+    {
+      "base": "DELIVERABLE",
+      "path": "json/report.json",
+      "kind": "machine report"
+    }
+  ]
+}
