@@ -147,7 +147,7 @@ class GenericAdapterTest(unittest.TestCase):
     def test_missing_list_tests_is_not_checked(self):
         with tempfile.TemporaryDirectory() as tmp:
             config = write_config(
-                tmp, "test:\n  command: [true]\n")
+                tmp, "test:\n  command: [echo, ok]\n")
             adapter = aa.GenericAdapter(aa.load_config(config))
             inventory = adapter.inventory()
             self.assertEqual(inventory["status"], "not_checked")
