@@ -67,14 +67,18 @@ Subcommands:
       handback no gate record can be added or superseded.
 
 Every mutating command appends to a hash-chained ledger inside the
-bundle. Each entry carries a digest of the bundle state (author,
-phases, checkpoints, handback) after the mutation, chained to the
-previous entry. Validation recomputes the chain and requires the
-last entry to match the current state, so editing a stamp, verdict,
-or evidence hash after the fact breaks validation instead of
-quietly rewriting history. A FAIL or deviation entry stays in the
-ledger forever; superseding it appends a new entry, it never
-converts the old one to PASS.
+bundle. Each entry carries a digest of the bundle state (schema
+version, audit id, author, phases, checkpoints, handback) after the
+mutation, chained to the previous entry. Validation recomputes the
+chain and requires the last entry to match the current state, so
+editing a stamp, verdict, or evidence hash after the fact breaks
+validation instead of quietly rewriting history. Mutating commands
+also verify the existing ledger before sealing a new entry, so a
+hand-edited state cannot be laundered by the next normal command.
+A FAIL or deviation entry is never converted to PASS; superseding
+it appends a new entry — unless the ledger itself is rewritten or
+rolled back, which a local hash chain cannot detect (the wholesale
+fabrication limit above).
 
 Stdlib only.
 """
@@ -175,8 +179,8 @@ def _gate_entry(data, gate):
 
 def _state_digest(data):
     state = {k: data.get(k) for k in
-             ("author_session", "handback_at", "phases",
-              "checkpoints")}
+             ("schema_version", "audit_id", "author_session",
+              "handback_at", "phases", "checkpoints")}
     canonical = json.dumps(state, sort_keys=True,
                            separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
@@ -229,6 +233,25 @@ def _ledger_errors(data):
                       "entry (stamps, verdicts, or evidence edited "
                       "after sealing)")
     return errors
+
+
+def _mutation_blocker(data):
+    """Why a mutating command must refuse this bundle, or None.
+
+    The existing ledger must verify before any state changes, or a
+    hand-edited bundle would be resealed by the next normal command
+    and the edit laundered into a valid chain. Ledger only, not the
+    full bundle: an honest mid-flow FAIL or PENDING gate is legal
+    state to mutate from, and full validation would false-block it.
+    """
+    if not isinstance(data, dict):
+        return "bundle top level must be a JSON object"
+    errors = _ledger_errors(data)
+    if errors:
+        return ("existing ledger does not verify; refusing to "
+                "mutate (a hand-edited bundle is not resealed): "
+                + "; ".join(errors))
+    return None
 
 
 def _formal_reasons(data, entry, root):
@@ -534,8 +557,15 @@ def cmd_phase(args):
     except (OSError, ValueError) as exc:
         print(f"ERROR: cannot read bundle: {exc}")
         return 1
-    phase = data.setdefault("phases", {}).setdefault(
-        args.phase, {"started_at": None, "ended_at": None})
+    blocker = _mutation_blocker(data)
+    if blocker:
+        print(f"ERROR: {blocker}")
+        return 1
+    if not isinstance(data.get("phases"), dict) \
+            or not isinstance(data["phases"].get(args.phase), dict):
+        print(f"ERROR: phases.{args.phase} missing or not an object")
+        return 1
+    phase = data["phases"][args.phase]
     field = "started_at" if args.start else "ended_at"
     if phase.get(field):
         print(f"ERROR: phases.{args.phase}.{field} already stamped "
@@ -564,6 +594,10 @@ def cmd_record(args):
         data = _load_bundle(args.bundle)
     except (OSError, ValueError) as exc:
         print(f"ERROR: cannot read bundle: {exc}")
+        return 1
+    blocker = _mutation_blocker(data)
+    if blocker:
+        print(f"ERROR: {blocker}")
         return 1
     entry = _gate_entry(data, args.gate)
     if entry is None:
@@ -652,8 +686,15 @@ def cmd_advance(args):
     except (OSError, ValueError) as exc:
         print(f"ERROR: cannot read bundle: {exc}")
         return 1
-    phase = data.setdefault("phases", {}).setdefault(
-        args.to, {"started_at": None, "ended_at": None})
+    blocker = _mutation_blocker(data)
+    if blocker:
+        print(f"ERROR: {blocker}")
+        return 1
+    if not isinstance(data.get("phases"), dict) \
+            or not isinstance(data["phases"].get(args.to), dict):
+        print(f"ERROR: phases.{args.to} missing or not an object")
+        return 1
+    phase = data["phases"][args.to]
     if phase.get("started_at"):
         print(f"ERROR: phases.{args.to} already started "
               f"{phase['started_at']}")
@@ -674,6 +715,10 @@ def cmd_handback(args):
         data = _load_bundle(args.bundle)
     except (OSError, ValueError) as exc:
         print(f"ERROR: cannot read bundle: {exc}")
+        return 1
+    blocker = _mutation_blocker(data)
+    if blocker:
+        print(f"ERROR: {blocker}")
         return 1
     if data.get("handback_at"):
         print(f"ERROR: already handed back {data['handback_at']}")
