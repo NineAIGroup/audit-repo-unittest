@@ -1008,9 +1008,10 @@ def _checkpoint_bundle_errors(root, raw):
             "author_session), but the checkpoints carry "
             "content_result/formal_result formal claims; "
             "initialise a real bundle over it (checkpoint_gate.py "
-            "init --force) and record the gates, or remove the "
-            "skeleton and the formal fields for a legacy "
-            "result-only report"]
+            "init json/checkpoint-bundle.json --author-session "
+            "sha256:<12 hex> --force) and record the gates, or "
+            "remove the skeleton and the formal fields for a "
+            "legacy result-only report"]
     bundle_errors, computed = checkpoint_gate.validate_bundle(
         bundle, Path(root))
     errors += [f"checkpoint bundle: {e}" for e in bundle_errors]
