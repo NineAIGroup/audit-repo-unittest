@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import checkpoint_gate
 import report_pack
 
 TOOLKIT = Path(__file__).resolve().parents[1]
@@ -447,6 +448,123 @@ class PackRoundTripTest(unittest.TestCase):
             errors = report_pack.validate_md_dir(src / "mds",
                                                  report_root=src)
             self.assertTrue(any("dead link" in e for e in errors), errors)
+
+
+def gate_bundle(root, retrospective=False):
+    """Sealed bundle, all formal PASS unless retrospective CP-C."""
+    import hashlib
+    data = checkpoint_gate.new_bundle("sha256:aaaaaaaaaaaa", "t")
+    times = {"plan": ("2026-01-01T00:00:00Z",
+                      "2026-01-01T01:00:00Z"),
+             "setup": ("2026-01-01T02:00:00Z",
+                       "2026-01-01T03:00:00Z"),
+             "core": ("2026-01-01T04:00:00Z",
+                      "2026-01-01T05:00:00Z"),
+             "deliverable": ("2026-01-01T06:00:00Z",
+                             "2026-01-01T07:00:00Z")}
+    reviewed = {"CP-A": "2026-01-01T01:30:00Z",
+                "CP-B": "2026-01-01T03:30:00Z",
+                "CP-C": "2026-01-01T06:30:00Z" if retrospective
+                        else "2026-01-01T05:30:00Z",
+                "CP-D": "2026-01-01T07:30:00Z"}
+    for phase, (a, b) in times.items():
+        data["phases"][phase] = {"started_at": a, "ended_at": b}
+    data["handback_at"] = "2026-01-01T08:00:00Z"
+    for entry in data["checkpoints"]:
+        gate = entry["gate"]
+        ev = Path(root) / f"{gate.lower()}-evidence.txt"
+        ev.write_text(gate + "\n")
+        entry.update({
+            "content_verdict": "PASS", "formal_verdict": "PASS",
+            "reviewer_session": "sha256:bbbbbbbbbbbb",
+            "reviewed_at": reviewed[gate],
+            "evidence": [{"path": ev.name, "sha256": hashlib.sha256(
+                ev.read_bytes()).hexdigest()}],
+            "checklist": [{"id": c, "status": "pass"} for c in
+                          checkpoint_gate.REQUIRED_CHECKS[gate]],
+            "deviation": None})
+    checkpoint_gate.seal_ledger(data, "import", "test")
+    return data
+
+
+def raw_with_formal_claims():
+    d = load_raw()
+    d["checkpoints"] = [
+        {"gate": g, "result": "PASS", "content_result": "PASS",
+         "formal_result": "PASS", "deviation": None,
+         "reviewer_session": "sha256:bbbbbbbbbbbb",
+         "date": "2026-01-01", "note": "gate"}
+        for g in checkpoint_gate.GATES]
+    return d
+
+
+class CheckpointClaimTest(unittest.TestCase):
+    def test_deviation_cannot_be_formal_pass(self):
+        d = raw_with_formal_claims()
+        d["checkpoints"][3]["deviation"] = "reviewed late"
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("deviation" in e for e in errors),
+                        errors)
+
+    def test_content_pass_formal_fail_is_honest(self):
+        d = raw_with_formal_claims()
+        c = d["checkpoints"][2]
+        c["result"] = c["formal_result"] = "FAIL"
+        self.assertEqual(report_pack.validate_report(d), [])
+
+    def test_result_must_equal_formal_result(self):
+        d = raw_with_formal_claims()
+        d["checkpoints"][0]["result"] = "FAIL"
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("must equal" in e for e in errors),
+                        errors)
+
+    def _packed(self, td, bundle=None):
+        src = Path(td) / "src"
+        self.assertEqual(report_pack.scaffold(src), [])
+        raw = Path(td) / "raw.json"
+        raw.write_text(json.dumps(raw_with_formal_claims()))
+        packed = Path(td) / "packed"
+        bundle_file = None
+        if bundle is not None:
+            # Evidence resolves against the packed report root, so
+            # write evidence there first via a staging root.
+            ev_root = Path(td) / "evidence-root"
+            ev_root.mkdir(parents=True)
+            data = gate_bundle(ev_root, retrospective=bundle)
+            bundle_file = Path(td) / "bundle.json"
+            bundle_file.write_text(json.dumps(data))
+        errors = report_pack.pack(
+            src / "mds", raw, packed, force=True,
+            summary_file=EXAMPLE_SUMMARY,
+            readme_file=src / "README.md",
+            checkpoint_bundle=bundle_file,
+            checkpoint_evidence_root=(Path(td) / "evidence-root")
+            if bundle is not None else None)
+        return packed, errors
+
+    def test_formal_pass_without_bundle_fails_pack(self):
+        with tempfile.TemporaryDirectory() as td:
+            _, errors = self._packed(td, bundle=None)
+            self.assertTrue(any("checkpoint-bundle.json is missing"
+                                in e for e in errors), errors)
+
+    def test_formal_pass_with_valid_bundle_packs(self):
+        with tempfile.TemporaryDirectory() as td:
+            packed, errors = self._packed(td, bundle=False)
+            self.assertEqual(errors, [])
+            self.assertTrue(
+                (packed / "json" / "checkpoint-bundle.json")
+                .is_file())
+            self.assertEqual(
+                report_pack.validate_report_dir(packed), [])
+
+    def test_retrospective_bundle_blocks_formal_pass_claim(self):
+        with tempfile.TemporaryDirectory() as td:
+            _, errors = self._packed(td, bundle=True)
+            self.assertTrue(any("retrospective" in e
+                                or "recomputes to" in e
+                                for e in errors), errors)
 
 
 if __name__ == "__main__":

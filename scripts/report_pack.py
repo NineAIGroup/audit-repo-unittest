@@ -18,6 +18,16 @@ Subcommands:
       PATH is a report directory (split or legacy, detected from json/)
       or a raw/report json file (legacy behaviour, plus optional
       --summary for split cross-checks and --md-dir for md checks).
+      Checkpoint claims: a raw checkpoint may carry content_result,
+      formal_result, and deviation beside the legacy result (result
+      must equal formal_result). Deviation or content FAIL can never
+      be formal PASS. In a report directory, any CP-A..CP-D formal
+      PASS claim requires json/checkpoint-bundle.json, which is
+      revalidated with checkpoint_gate.py against the report root
+      and cross-checked gate by gate; a retrospective bundle
+      computes formal FAIL, so the claim fails validation. Legacy
+      reports whose checkpoints carry only result keep validating
+      as legacy records, not as formal gate claims.
       Checks: required keys, enums, recomputed formulas (pass/kill
       rates, category weights/points/pct/status, suite quality, gate
       cap), dashboard flatness/types/consistency, cross raw/summary
@@ -25,7 +35,7 @@ Subcommands:
       H1 per md file, absolute-path and raw-session bans. Malformed
       types produce errors, never crashes. Exit 1 lists every error.
   pack --md-dir SRC --json RAW [--summary SUMMARY] [--readme README]
-       --out DIR [--force]
+       [--checkpoint-bundle BUNDLE] --out DIR [--force]
       Validate, then copy into the split structure (with --summary,
       --readme required) or the legacy report.json structure (without).
       The staged output must pass validate_report_dir before anything
@@ -48,12 +58,16 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import checkpoint_gate
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 TOOLKIT_DIR = SCRIPT_DIR.parent
 TEMPLATE_MD_DIR = TOOLKIT_DIR / "templates" / "unittest-audit-report" / "mds"
 TEMPLATE_README = TOOLKIT_DIR / "templates" / "unittest-audit-report" / "README.md"
 SKELETON_JSON = TOOLKIT_DIR / "templates" / "report-skeleton.json"
 SUMMARY_SKELETON_JSON = TOOLKIT_DIR / "templates" / "audit-summary-skeleton.json"
+CHECKPOINT_SKELETON_JSON = TOOLKIT_DIR / "templates" / "checkpoint-bundle-skeleton.json"
 EXPECTED_MD_FILES = [
     "toc.md", "summaries.md", "verdict-and-baseline.md", "test-quality.md",
     "mutations.md", "findings.md", "owner-decisions.md", "suggestions.md",
@@ -308,6 +322,22 @@ def validate_report(data):
         if c.get("result") not in ("PASS", "FAIL", "PENDING"):
             errors.append(f"checkpoints {c.get('gate')}: result invalid "
                           f"{c.get('result')!r}")
+        for field in ("content_result", "formal_result"):
+            if field in c and c[field] not in ("PASS", "FAIL",
+                                               "PENDING"):
+                errors.append(f"checkpoints {c.get('gate')}: "
+                              f"{field} invalid {c[field]!r}")
+        formal = c.get("formal_result", c.get("result"))
+        if "formal_result" in c and c.get("result") != formal:
+            errors.append(f"checkpoints {c.get('gate')}: result "
+                          f"{c.get('result')!r} must equal "
+                          f"formal_result {formal!r}")
+        if formal == "PASS" and c.get("content_result") == "FAIL":
+            errors.append(f"checkpoints {c.get('gate')}: content "
+                          "FAIL cannot be formal PASS")
+        if formal == "PASS" and c.get("deviation"):
+            errors.append(f"checkpoints {c.get('gate')}: deviation "
+                          "recorded, formal verdict cannot be PASS")
         sess = c.get("reviewer_session")
         if sess is None:
             if c.get("result") != "PENDING":
@@ -823,6 +853,65 @@ def validate_md_dir(md_dir, legacy=False, report_root=None):
     return errors
 
 
+def _checkpoint_bundle_errors(root, raw):
+    """Cross-check raw checkpoint claims against the gate bundle.
+
+    A formal PASS claim (formal_result PASS on CP-A..CP-D) needs
+    json/checkpoint-bundle.json under the report root; the bundle
+    is revalidated and its computed formal verdicts must match the
+    raw claims. A bundle present without claims is still validated
+    and cross-checked. Legacy result-only checkpoints make no
+    formal claim and need no bundle.
+    """
+    errors = []
+    entries = []
+    if isinstance(raw, dict) and isinstance(raw.get("checkpoints"),
+                                            list):
+        entries = [c for c in raw["checkpoints"]
+                   if isinstance(c, dict)
+                   and c.get("gate") in checkpoint_gate.GATES]
+    claims_pass = any(c.get("formal_result") == "PASS"
+                      for c in entries)
+    bundle_path = Path(root) / "json" / "checkpoint-bundle.json"
+    if not bundle_path.is_file():
+        if claims_pass:
+            errors.append(
+                "checkpoint formal PASS claimed but "
+                "json/checkpoint-bundle.json is missing; a formal "
+                "gate claim must validate against its evidence "
+                "bundle")
+        return errors
+    try:
+        bundle = _load_json(bundle_path)
+    except (OSError, ValueError) as exc:
+        return [f"cannot read json/checkpoint-bundle.json: {exc}"]
+    bundle_errors, computed = checkpoint_gate.validate_bundle(
+        bundle, Path(root))
+    errors += [f"checkpoint bundle: {e}" for e in bundle_errors]
+    bundle_entries = {}
+    if isinstance(bundle, dict) and isinstance(
+            bundle.get("checkpoints"), list):
+        bundle_entries = {c.get("gate"): c
+                          for c in bundle["checkpoints"]
+                          if isinstance(c, dict)}
+    for c in entries:
+        gate = c["gate"]
+        claimed = c.get("formal_result", c.get("result"))
+        if claimed != computed.get(gate):
+            errors.append(
+                f"checkpoints {gate}: formal verdict claimed "
+                f"{claimed!r} but bundle recomputes to "
+                f"{computed.get(gate)!r}")
+        content = c.get("content_result")
+        bundle_content = (bundle_entries.get(gate) or {}).get(
+            "content_verdict")
+        if content is not None and content != bundle_content:
+            errors.append(
+                f"checkpoints {gate}: content_result {content!r} "
+                f"!= bundle content verdict {bundle_content!r}")
+    return errors
+
+
 def validate_report_dir(report_dir):
     """Validate a whole deliverable folder, split or legacy."""
     root = Path(report_dir)
@@ -867,6 +956,7 @@ def validate_report_dir(report_dir):
             except (OSError, ValueError) as exc:
                 errors.append(f"cannot read json/audit-summary.json: {exc}")
         errors += validate_md_dir(root / "mds", legacy=False, report_root=root)
+        errors += _checkpoint_bundle_errors(root, raw)
     elif legacy_path.is_file():
         try:
             raw = _load_json(legacy_path)
@@ -874,6 +964,7 @@ def validate_report_dir(report_dir):
         except (OSError, ValueError) as exc:
             errors.append(f"cannot read json/report.json: {exc}")
         errors += validate_md_dir(root / "mds", legacy=True, report_root=root)
+        errors += _checkpoint_bundle_errors(root, raw)
     else:
         errors.append("no json/raw.json + json/audit-summary.json (split) "
                       "or json/report.json (legacy) under report dir")
@@ -919,16 +1010,20 @@ def scaffold(out, force=False):
     (out / "mds").mkdir(parents=True, exist_ok=True)
     (out / "json").mkdir(parents=True, exist_ok=True)
     if force:
-        _clean_stale(out, {"raw.json", "audit-summary.json"}, keep_readme=True)
+        _clean_stale(out, {"raw.json", "audit-summary.json",
+                           "checkpoint-bundle.json"}, keep_readme=True)
     _copy_unless_same(TEMPLATE_README, out / "README.md")
     for name in EXPECTED_MD_FILES:
         _copy_unless_same(TEMPLATE_MD_DIR / name, out / "mds" / name)
     _copy_unless_same(SKELETON_JSON, out / "json" / "raw.json")
     _copy_unless_same(SUMMARY_SKELETON_JSON, out / "json" / "audit-summary.json")
+    if CHECKPOINT_SKELETON_JSON.is_file():
+        _copy_unless_same(CHECKPOINT_SKELETON_JSON,
+                          out / "json" / "checkpoint-bundle.json")
     return []
 
 
-def pack(md_dir, json_file, out, force=False, summary_file=None, readme_file=None):
+def pack(md_dir, json_file, out, force=False, summary_file=None, readme_file=None, checkpoint_bundle=None, checkpoint_evidence_root=None):
     """Pack split (with summary) or legacy (without) deliverable.
 
     Split pack requires --readme. Output is staged in a temp folder
@@ -981,6 +1076,37 @@ def pack(md_dir, json_file, out, force=False, summary_file=None, readme_file=Non
             shutil.copyfile(json_file, staged / "json" / "report.json")
         if readme_file:
             shutil.copyfile(readme_file, staged / "README.md")
+        if checkpoint_bundle:
+            shutil.copyfile(checkpoint_bundle,
+                            staged / "json" / "checkpoint-bundle.json")
+            # Evidence files travel with the bundle so the packed
+            # report is self-verifying: copy each listed file from
+            # the evidence root (default: the bundle's directory)
+            # to the same relative path under the report root.
+            ev_root = Path(checkpoint_evidence_root) \
+                if checkpoint_evidence_root \
+                else Path(checkpoint_bundle).resolve().parent
+            try:
+                bundle_data = _load_json(checkpoint_bundle)
+            except (OSError, ValueError):
+                bundle_data = {}
+            for entry in bundle_data.get("checkpoints") or []:
+                if not isinstance(entry, dict):
+                    continue
+                for ev in entry.get("evidence") or []:
+                    if not isinstance(ev, dict):
+                        continue
+                    rel = ev.get("path")
+                    if not isinstance(rel, str) or not rel \
+                            or Path(rel).is_absolute() \
+                            or ".." in Path(rel).parts:
+                        continue
+                    src_ev = ev_root / rel
+                    if src_ev.is_file():
+                        dst_ev = staged / rel
+                        dst_ev.parent.mkdir(parents=True,
+                                            exist_ok=True)
+                        shutil.copyfile(src_ev, dst_ev)
         staged_errors = validate_report_dir(staged)
         if staged_errors:
             return [f"pack would produce an invalid report: {e}"
@@ -989,6 +1115,8 @@ def pack(md_dir, json_file, out, force=False, summary_file=None, readme_file=Non
         (out / "json").mkdir(parents=True, exist_ok=True)
         if force:
             keep = {"raw.json", "audit-summary.json"} if summary_file else {"report.json"}
+            if checkpoint_bundle:
+                keep.add("checkpoint-bundle.json")
             _clean_stale(out, keep, keep_readme=bool(readme_file))
         for src in sorted(staged.rglob("*")):
             if src.is_file():
@@ -1012,11 +1140,25 @@ def main(argv=None):
     p_validate.add_argument("path", help="report directory, or raw/report json file")
     p_validate.add_argument("--summary", default=None, help="audit-summary.json (file mode)")
     p_validate.add_argument("--md-dir", default=None)
+    p_validate.add_argument("--checkpoint-bundle", default=None,
+                            help="gate evidence bundle (json file mode); "
+                                 "evidence paths resolve against its "
+                                 "parent directory's parent when it "
+                                 "sits in json/, else its directory")
     p_pack = sub.add_parser("pack")
     p_pack.add_argument("--md-dir", required=True)
     p_pack.add_argument("--json", required=True, dest="json_file", help="raw.json (split) or report.json (legacy)")
     p_pack.add_argument("--summary", default=None, help="audit-summary.json; presence selects split structure")
     p_pack.add_argument("--readme", default=None)
+    p_pack.add_argument("--checkpoint-evidence-root", default=None,
+                        help="directory bundle evidence paths resolve "
+                             "against when packing (default: the "
+                             "bundle's directory)")
+    p_pack.add_argument("--checkpoint-bundle", default=None,
+                        help="gate evidence bundle to copy into "
+                             "json/checkpoint-bundle.json; evidence "
+                             "paths resolve against the packed "
+                             "report root")
     p_pack.add_argument("--out", required=True)
     p_pack.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
@@ -1032,8 +1174,8 @@ def main(argv=None):
     if args.command == "validate":
         path = Path(args.path)
         if path.is_dir():
-            if args.summary or args.md_dir:
-                print("ERROR: --summary/--md-dir apply to json file mode, not a report directory")
+            if args.summary or args.md_dir or args.checkpoint_bundle:
+                print("ERROR: --summary/--md-dir/--checkpoint-bundle apply to json file mode, not a report directory")
                 return 1
             errors = validate_report_dir(path)
             if errors:
@@ -1053,6 +1195,37 @@ def main(argv=None):
                 errors += validate_summary(summary, raw=data)
             except (OSError, ValueError) as exc:
                 errors.append(f"cannot read summary json: {exc}")
+        if args.checkpoint_bundle:
+            bundle_path = Path(args.checkpoint_bundle)
+            bundle_root = bundle_path.resolve().parent
+            if bundle_root.name == "json":
+                bundle_root = bundle_root.parent
+            try:
+                bundle = _load_json(bundle_path)
+                b_errors, computed = checkpoint_gate.validate_bundle(
+                    bundle, bundle_root)
+                errors += [f"checkpoint bundle: {e}"
+                           for e in b_errors]
+                for c in data.get("checkpoints") or []:
+                    if isinstance(c, dict) and c.get("gate") in \
+                            checkpoint_gate.GATES:
+                        claimed = c.get("formal_result",
+                                        c.get("result"))
+                        if claimed != computed.get(c["gate"]):
+                            errors.append(
+                                f"checkpoints {c['gate']}: formal "
+                                f"verdict claimed {claimed!r} but "
+                                f"bundle recomputes to "
+                                f"{computed.get(c['gate'])!r}")
+            except (OSError, ValueError) as exc:
+                errors.append(f"cannot read checkpoint bundle: {exc}")
+        elif any(isinstance(c, dict)
+                 and c.get("formal_result") == "PASS"
+                 for c in data.get("checkpoints") or []):
+            errors.append("checkpoint formal PASS claimed but no "
+                          "--checkpoint-bundle given; a formal gate "
+                          "claim must validate against its evidence "
+                          "bundle")
         if args.md_dir:
             root = Path(args.md_dir).resolve().parent
             known_root = root if (root / "json").is_dir() or (root / "README.md").is_file() else None
@@ -1066,7 +1239,10 @@ def main(argv=None):
               + ("; audit-summary cross-checked" if args.summary else ""))
         return 0
     errors = pack(args.md_dir, args.json_file, args.out, args.force,
-                  summary_file=args.summary, readme_file=args.readme)
+                  summary_file=args.summary, readme_file=args.readme,
+                  checkpoint_bundle=args.checkpoint_bundle,
+                  checkpoint_evidence_root=
+                  args.checkpoint_evidence_root)
     if errors:
         for e in errors: print("ERROR:", e)
         return 1
