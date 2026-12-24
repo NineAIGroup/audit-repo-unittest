@@ -80,17 +80,49 @@ it appends a new entry — unless the ledger itself is rewritten or
 rolled back, which a local hash chain cannot detect (the wholesale
 fabrication limit above).
 
+Tool identity (A7): every new bundle records which tool created it
+under `tool`: name, version, git commit (or null with a reason when
+the toolkit is not a git checkout), a deterministic source-tree
+sha256 over the gate/validate source files, adapter name+version
+(null with a reason while there is no adapter layer), and the
+bundle schema version. The identity block is inside the ledger
+state digest, so editing or stripping it after sealing breaks
+validation. `validate` prints the validator's own identity and the
+bundle's recorded identity; a major tool/schema version mismatch
+refuses with an actionable error, a minor/patch difference warns,
+and a legacy bundle with no `tool` block still validates with a
+clear LEGACY warning (its ledger digest predates the identity
+block and is recomputed exactly as sealed). A recorded source hash
+differing from the validator's is a warning, not a failure:
+different tool builds legitimately differ, and the recorded
+identity is provenance. Tampering with the identity without
+resealing fails the ledger; resealing a fabricated bundle wholesale
+remains the limit above.
+
 Stdlib only.
 """
 import argparse
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 SCHEMA_VERSION = "checkpoint-gate/1.0"
+TOOL_NAME = "audit-repo-unittest"
+TOOL_VERSION = "1.0.0"
+# The source files whose content decides gate/validate behaviour.
+# The recorded binary_sha256 is a source-tree hash over exactly
+# these files (there is no compiled binary); changing one line of
+# gate logic changes it.
+TOOL_SOURCE_FILES = ("scripts/checkpoint_gate.py",
+                     "scripts/report_pack.py")
+ADAPTER_NONE_REASON = ("no adapter layer in this toolkit yet; "
+                       "gate logic is checkpoint_gate.py + "
+                       "report_pack.py")
+PLACEHOLDER_SHA256 = "0" * 64
 GATES = ["CP-A", "CP-B", "CP-C", "CP-D"]
 PHASES = ["plan", "setup", "core", "deliverable"]
 GATE_PHASE = dict(zip(GATES, PHASES))
@@ -113,6 +145,9 @@ VERDICTS = ("PASS", "FAIL", "PENDING")
 # from the author session and fake reviewer independence.
 SESSION_RE = re.compile(r"sha256:[0-9a-f]{12}")
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
+VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+SCHEMA_RE = re.compile(r"checkpoint-gate/(\d+)\.(\d+)")
+GIT_COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 
 
 def _now():
@@ -143,6 +178,162 @@ def _sha256(path):
     return h.hexdigest()
 
 
+def _toolkit_root():
+    return Path(__file__).resolve().parent.parent
+
+
+def _source_tree_sha256(root, relpaths=TOOL_SOURCE_FILES):
+    """Deterministic hash over the named source files under root.
+
+    Content only: sorted relative paths plus each file's sha256,
+    no timestamps or bytecode. A missing file, or one resolving
+    outside root (symlink escape), hashes as an explicit MISSING
+    marker instead of silently following it.
+    """
+    root = Path(root).resolve()
+    h = hashlib.sha256()
+    for rel in sorted(relpaths):
+        target = (root / rel).resolve()
+        try:
+            target.relative_to(root)
+            digest = _sha256(target) if target.is_file() else "MISSING"
+        except (ValueError, OSError):
+            digest = "MISSING"
+        h.update(f"{rel}\0{digest}\n".encode())
+    return h.hexdigest()
+
+
+def _git_identity(root):
+    """(commit, reason, dirty) for the toolkit checkout at root.
+
+    Only a .git at the toolkit root itself counts: a toolkit copied
+    into some other repo must not inherit that repo's commit.
+    Unknown is recorded as null with a reason, never fabricated.
+    """
+    root = Path(root)
+    if not (root / ".git").exists():
+        return None, ("toolkit is not a git checkout (no .git at "
+                      "the toolkit root)"), None
+    try:
+        head = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "HEAD"],
+            capture_output=True, text=True, timeout=5)
+        commit = head.stdout.strip()
+        if head.returncode != 0 \
+                or not GIT_COMMIT_RE.fullmatch(commit):
+            return None, "git rev-parse HEAD failed", None
+        status = subprocess.run(
+            ["git", "-C", str(root), "status", "--porcelain", "--"]
+            + list(TOOL_SOURCE_FILES),
+            capture_output=True, text=True, timeout=5)
+        dirty = bool(status.stdout.strip()) \
+            if status.returncode == 0 else None
+        return commit, None, dirty
+    except (OSError, subprocess.TimeoutExpired):
+        return None, "git not available to read the toolkit commit", \
+            None
+
+
+_identity_cache = {}
+
+
+def tool_identity(root=None):
+    """Identity of the running tool, recorded in new bundles.
+
+    Cached per process on (root, source file stats, .git/HEAD):
+    git subprocesses per bundle creation made the test suite
+    crawl, and a CLI run computes it once anyway. A source edit
+    changes the stat key and recomputes.
+    """
+    root = Path(root) if root is not None else _toolkit_root()
+    stats = []
+    for rel in TOOL_SOURCE_FILES:
+        try:
+            st = (root / rel).stat()
+            stats.append((rel, st.st_mtime_ns, st.st_size))
+        except OSError:
+            stats.append((rel, None, None))
+    try:
+        head = (root / ".git" / "HEAD").read_text().strip()
+    except OSError:
+        head = None
+    # A branch advancing changes the ref file, not HEAD itself.
+    ref_stats = []
+    for rel in ([head[5:]] if head and head.startswith("ref: ")
+                else []) + ["packed-refs"]:
+        try:
+            st = (root / ".git" / rel).stat()
+            ref_stats.append((rel, st.st_mtime_ns, st.st_size))
+        except OSError:
+            ref_stats.append((rel, None, None))
+    key = (str(root.resolve()), tuple(stats), head,
+           tuple(ref_stats))
+    cached = _identity_cache.get(key)
+    if cached is None:
+        commit, reason, dirty = _git_identity(root)
+        cached = {
+            "name": TOOL_NAME,
+            "version": TOOL_VERSION,
+            "git_commit": commit,
+            "git_commit_reason": reason,
+            "git_dirty": dirty,
+            "binary_sha256": _source_tree_sha256(root),
+            "source_files": list(TOOL_SOURCE_FILES),
+            "adapter": {"name": None, "version": None,
+                        "reason": ADAPTER_NONE_REASON},
+            "schema_version": SCHEMA_VERSION,
+        }
+        _identity_cache[key] = cached
+    # Deep copy: callers mutate bundle dicts, the cache must not
+    # be poisoned by an edited identity.
+    return json.loads(json.dumps(cached))
+
+
+def skeleton_tool_identity():
+    """Placeholder identity for the unsealed scaffold skeleton.
+
+    Clearly not a real tool identity (zero hash); validate warns
+    on it and refuses it beside a formal PASS claim.
+    """
+    return {
+        "name": TOOL_NAME,
+        "version": TOOL_VERSION,
+        "git_commit": None,
+        "git_commit_reason": ("skeleton placeholder; initialise a "
+                              "real bundle with checkpoint_gate.py "
+                              "init"),
+        "git_dirty": None,
+        "binary_sha256": PLACEHOLDER_SHA256,
+        "source_files": list(TOOL_SOURCE_FILES),
+        "adapter": {"name": None, "version": None,
+                    "reason": ADAPTER_NONE_REASON},
+        "schema_version": SCHEMA_VERSION,
+    }
+
+
+def format_tool_identity(tool, label="tool", legacy=False):
+    """One-line identity summary for validate output. legacy=True
+    is the pre-A7 no-tool-key case; a present-but-null identity is
+    malformed, not legacy."""
+    if legacy:
+        return (f"{label}: LEGACY bundle, no tool identity "
+                "recorded (pre-A7); provenance unknown")
+    if not isinstance(tool, dict):
+        return f"{label}: malformed tool identity {tool!r}"
+    commit = tool.get("git_commit") or \
+        f"unknown ({tool.get('git_commit_reason') or 'no reason recorded'})"
+    adapter = tool.get("adapter")
+    if isinstance(adapter, dict) and adapter.get("name"):
+        adapter_text = f"{adapter['name']} {adapter.get('version')}"
+    else:
+        adapter_text = "none"
+    return (f"{label}: {tool.get('name')} {tool.get('version')} "
+            f"schema {tool.get('schema_version')} "
+            f"git_commit {commit} "
+            f"binary_sha256 {tool.get('binary_sha256')} "
+            f"adapter {adapter_text}")
+
+
 def _load_bundle(path):
     return json.loads(Path(path).read_text())
 
@@ -151,9 +342,10 @@ def _save_bundle(path, data):
     Path(path).write_text(json.dumps(data, indent=2) + "\n")
 
 
-def new_bundle(author_session, audit_id=None):
+def new_bundle(author_session, audit_id=None, tool=None):
     return {
         "schema_version": SCHEMA_VERSION,
+        "tool": tool if tool is not None else tool_identity(),
         "audit_id": audit_id,
         "author_session": author_session,
         "handback_at": None,
@@ -170,6 +362,14 @@ def new_bundle(author_session, audit_id=None):
     }
 
 
+def skeleton_bundle(author_session, audit_id=None):
+    """The pristine unsealed scaffold skeleton (placeholder tool
+    identity, empty ledger). Detection of this exact shape is how
+    report_pack tells 'no claim yet' from a real bundle."""
+    return new_bundle(author_session, audit_id,
+                      tool=skeleton_tool_identity())
+
+
 def _gate_entry(data, gate):
     for entry in data.get("checkpoints", []):
         if isinstance(entry, dict) and entry.get("gate") == gate:
@@ -181,6 +381,12 @@ def _state_digest(data):
     state = {k: data.get(k) for k in
              ("schema_version", "audit_id", "author_session",
               "handback_at", "phases", "checkpoints")}
+    # Tool identity is sealed when present, so editing or
+    # stripping it breaks the ledger. A legacy bundle sealed
+    # before A7 has no tool key and its digest recomputes exactly
+    # as originally sealed.
+    if "tool" in data:
+        state["tool"] = data.get("tool")
     canonical = json.dumps(state, sort_keys=True,
                            separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
@@ -389,16 +595,169 @@ def _formal_reasons(data, entry, root):
     return reasons
 
 
-def validate_bundle(data, root, require_complete=False):
-    """Return (errors, computed) where computed maps gate -> formal
-    verdict recomputed from evidence, timing, and independence."""
+def _tool_identity_checks(data):
+    """(errors, warnings) for the bundle's recorded tool identity.
+
+    Major tool-version mismatch refuses; minor/patch difference,
+    a different source hash, and a legacy bundle with no identity
+    warn and validate. Malformed identity is an error, never a
+    silent legacy pass.
+    """
+    errors, warnings = [], []
+    if "tool" not in data:
+        warnings.append(
+            "LEGACY bundle: no tool identity recorded (pre-A7); "
+            "which tool created it is unknown, validating on "
+            "bundle content alone")
+        return errors, warnings
+    tool = data.get("tool")
+    if not isinstance(tool, dict):
+        return [f"tool identity must be an object, got {tool!r}; "
+                "a stripped or nulled identity is not a legacy "
+                "bundle"], warnings
+    name = tool.get("name")
+    if not (isinstance(name, str) and name):
+        errors.append(f"tool.name missing or not a string: {name!r}")
+    elif name != TOOL_NAME:
+        warnings.append(f"bundle tool.name is {name!r}, this "
+                        f"validator is {TOOL_NAME!r}")
+    version = tool.get("version")
+    match = VERSION_RE.fullmatch(version) \
+        if isinstance(version, str) else None
+    if match is None:
+        errors.append(f"tool.version must be <major>.<minor>.<patch>, "
+                      f"got {version!r}")
+    else:
+        bundle_major = int(match.group(1))
+        current = tuple(int(p) for p in TOOL_VERSION.split("."))
+        if bundle_major != current[0]:
+            errors.append(
+                f"tool major version mismatch: bundle was created "
+                f"by {name} {version} (major {bundle_major}), this "
+                f"validator is {TOOL_NAME} {TOOL_VERSION} (major "
+                f"{current[0]}); refusing to validate across major "
+                f"versions, use a major-{bundle_major} validator "
+                "or re-create the bundle with this tool")
+        elif tuple(int(p) for p in match.groups()) != current:
+            warnings.append(
+                f"bundle tool version {version} differs from "
+                f"validator {TOOL_VERSION} (same major); "
+                "validating with the identity above as provenance")
+    commit = tool.get("git_commit")
+    if commit is None:
+        if not (isinstance(tool.get("git_commit_reason"), str)
+                and tool["git_commit_reason"]):
+            errors.append("tool.git_commit is null without a "
+                          "git_commit_reason; unknown must say why")
+    elif not (isinstance(commit, str)
+              and GIT_COMMIT_RE.fullmatch(commit)):
+        errors.append(f"tool.git_commit must be a 40-hex commit or "
+                      f"null with a reason, got {commit!r}")
+    if tool.get("git_dirty") not in (True, False, None):
+        errors.append(f"tool.git_dirty must be true, false, or "
+                      f"null, got {tool.get('git_dirty')!r}")
+    digest = tool.get("binary_sha256")
+    if not (isinstance(digest, str) and SHA256_RE.fullmatch(digest)):
+        errors.append(f"tool.binary_sha256 must be 64 hex, got "
+                      f"{digest!r}")
+    elif digest == PLACEHOLDER_SHA256:
+        warnings.append("tool identity is the skeleton placeholder "
+                        "(zero binary_sha256), not a real tool "
+                        "identity; initialise a real bundle with "
+                        "checkpoint_gate.py init")
+        entries = data.get("checkpoints")
+        if isinstance(entries, list) and any(
+                isinstance(e, dict)
+                and e.get("formal_verdict") == "PASS"
+                for e in entries):
+            errors.append("placeholder tool identity beside a "
+                          "formal PASS claim; a formal claim needs "
+                          "a real bundle identity")
+    elif digest != tool_identity()["binary_sha256"]:
+        warnings.append(
+            "bundle tool binary_sha256 differs from this "
+            "validator's source hash (different tool build); "
+            "the recorded identity is provenance, not a match "
+            "requirement")
+    source_files = tool.get("source_files")
+    if not (isinstance(source_files, list) and source_files
+            and all(isinstance(s, str) and s
+                    for s in source_files)):
+        errors.append(f"tool.source_files must be a non-empty list "
+                      f"of paths, got {source_files!r}")
+    elif source_files != list(TOOL_SOURCE_FILES):
+        warnings.append(f"bundle tool.source_files "
+                        f"{source_files!r} differ from this "
+                        f"validator's {list(TOOL_SOURCE_FILES)!r}; "
+                        "hash coverage differs")
+    adapter = tool.get("adapter")
+    if not isinstance(adapter, dict):
+        errors.append(f"tool.adapter must be an object, got "
+                      f"{adapter!r}")
+    elif adapter.get("name") is None \
+            and adapter.get("version") is None:
+        if not (isinstance(adapter.get("reason"), str)
+                and adapter["reason"]):
+            errors.append("tool.adapter name/version are null "
+                          "without a reason")
+    elif not (isinstance(adapter.get("name"), str)
+              and adapter["name"]
+              and isinstance(adapter.get("version"), str)
+              and adapter["version"]):
+        errors.append(f"tool.adapter needs name+version strings or "
+                      f"nulls with a reason, got {adapter!r}")
+    if tool.get("schema_version") != data.get("schema_version"):
+        errors.append(f"tool.schema_version "
+                      f"{tool.get('schema_version')!r} does not "
+                      f"match bundle schema_version "
+                      f"{data.get('schema_version')!r}")
+    return errors, warnings
+
+
+def validate_bundle_detailed(data, root, require_complete=False):
+    """Return (errors, computed, warnings). Computed maps gate ->
+    formal verdict recomputed from evidence, timing, independence;
+    warnings are non-fatal identity/version notices (legacy
+    bundle, minor version difference, different tool build)."""
     errors = []
+    warnings = []
     computed = {}
     if not isinstance(data, dict):
-        return ["bundle top level must be a JSON object"], computed
-    if data.get("schema_version") != SCHEMA_VERSION:
-        errors.append(f"schema_version must be {SCHEMA_VERSION!r}, "
-                      f"got {data.get('schema_version')!r}")
+        return ["bundle top level must be a JSON object"], computed, \
+            warnings
+    schema = data.get("schema_version")
+    schema_match = SCHEMA_RE.fullmatch(schema) \
+        if isinstance(schema, str) else None
+    if schema_match is None:
+        errors.append(f"schema_version must be "
+                      f"'checkpoint-gate/<major>.<minor>' (this "
+                      f"validator: {SCHEMA_VERSION!r}), got "
+                      f"{schema!r}")
+    else:
+        current_schema = SCHEMA_RE.fullmatch(SCHEMA_VERSION)
+        if int(schema_match.group(1)) != int(current_schema.group(1)):
+            errors.append(
+                f"schema major version mismatch: bundle schema "
+                f"{schema!r} (major {schema_match.group(1)}), this "
+                f"validator speaks {SCHEMA_VERSION!r} (major "
+                f"{current_schema.group(1)}); refusing to validate "
+                f"across major versions, use a "
+                f"major-{schema_match.group(1)} validator or "
+                "re-create the bundle with this tool")
+        elif schema != SCHEMA_VERSION:
+            warnings.append(
+                f"bundle schema {schema!r} differs from validator "
+                f"schema {SCHEMA_VERSION!r} (same major); "
+                "validating anyway")
+    identity_errors, identity_warnings = _tool_identity_checks(data)
+    errors += identity_errors
+    warnings += identity_warnings
+    if "tool" not in data and _ledger_errors(data):
+        # No identity AND a broken ledger is a stripped/tampered
+        # bundle, not a proven legacy one: drop the LEGACY notice,
+        # the ledger error below is the verdict.
+        warnings = [w for w in warnings
+                    if not w.startswith("LEGACY")]
     author = data.get("author_session")
     if not (isinstance(author, str) and SESSION_RE.fullmatch(author)):
         errors.append("author_session missing or not in "
@@ -435,7 +794,8 @@ def validate_bundle(data, root, require_complete=False):
             prev_end = ended
     entries = data.get("checkpoints")
     if not isinstance(entries, list):
-        return errors + ["checkpoints must be an array"], computed
+        return errors + ["checkpoints must be an array"], computed, \
+            warnings
     seen = [e.get("gate") if isinstance(e, dict) else None
             for e in entries]
     if seen != GATES:
@@ -512,6 +872,14 @@ def validate_bundle(data, root, require_complete=False):
                           "--require-complete needs a valid "
                           "handback_at stamp (complete means "
                           "handed back)")
+    return errors, computed, warnings
+
+
+def validate_bundle(data, root, require_complete=False):
+    """Return (errors, computed); see validate_bundle_detailed
+    for the warnings-carrying form."""
+    errors, computed, _warnings = validate_bundle_detailed(
+        data, root, require_complete=require_complete)
     return errors, computed
 
 
@@ -528,6 +896,7 @@ def cmd_init(args):
     seal_ledger(data, "init", args.audit_id or "")
     _save_bundle(args.bundle, data)
     print(f"initialised {args.bundle}: CP-A..CP-D PENDING")
+    print(format_tool_identity(data["tool"], label="bundle tool"))
     return 0
 
 
@@ -744,8 +1113,16 @@ def cmd_validate(args):
     except (OSError, ValueError) as exc:
         print(f"ERROR: cannot read bundle: {exc}")
         return 1
-    errors, computed = validate_bundle(
+    print(format_tool_identity(tool_identity(),
+                               label="validator tool"))
+    print(format_tool_identity(
+        data.get("tool") if isinstance(data, dict) else None,
+        label="bundle tool",
+        legacy=isinstance(data, dict) and "tool" not in data))
+    errors, computed, warnings = validate_bundle_detailed(
         data, root, require_complete=args.require_complete)
+    for w in warnings:
+        print("WARNING:", w)
     if errors:
         for e in errors:
             print("ERROR:", e)

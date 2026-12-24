@@ -1,5 +1,23 @@
 {
   "schema_version": "checkpoint-gate/1.0",
+  "tool": {
+    "name": "audit-repo-unittest",
+    "version": "1.0.0",
+    "git_commit": null,
+    "git_commit_reason": "skeleton placeholder; initialise a real bundle with checkpoint_gate.py init",
+    "git_dirty": null,
+    "binary_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "source_files": [
+      "scripts/checkpoint_gate.py",
+      "scripts/report_pack.py"
+    ],
+    "adapter": {
+      "name": null,
+      "version": null,
+      "reason": "no adapter layer in this toolkit yet; gate logic is checkpoint_gate.py + report_pack.py"
+    },
+    "schema_version": "checkpoint-gate/1.0"
+  },
   "audit_id": "example-audit",
   "author_session": "sha256:000000000000",
   "handback_at": null,

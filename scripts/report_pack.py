@@ -961,7 +961,7 @@ def _is_scaffold_skeleton_bundle(bundle):
     malformed or half-initialised) bundle, which is validated
     normally and never waved through as "not a claim".
     """
-    return bundle == checkpoint_gate.new_bundle(
+    return bundle == checkpoint_gate.skeleton_bundle(
         "sha256:000000000000", "example-audit")
 
 
@@ -1360,6 +1360,33 @@ def _load_json(path):
     return json.loads(Path(path).read_text())
 
 
+def _print_tool_identity(bundle_path, bundle_root):
+    """Print validator + bundle tool identity and identity
+    warnings for a validate run (A7). Missing/unreadable bundle
+    prints the validator identity only; the validation errors
+    themselves are reported by the caller as before."""
+    print(checkpoint_gate.format_tool_identity(
+        checkpoint_gate.tool_identity(), label="validator tool"))
+    bundle_path = Path(bundle_path)
+    if not bundle_path.is_file():
+        print("bundle tool: no checkpoint bundle present")
+        return
+    try:
+        bundle = _load_json(bundle_path)
+    except (OSError, ValueError):
+        print("bundle tool: checkpoint bundle unreadable")
+        return
+    print(checkpoint_gate.format_tool_identity(
+        bundle.get("tool") if isinstance(bundle, dict) else None,
+        label="bundle tool",
+        legacy=isinstance(bundle, dict) and "tool" not in bundle))
+    _errors, _computed, warnings = \
+        checkpoint_gate.validate_bundle_detailed(
+            bundle, Path(bundle_root))
+    for w in warnings:
+        print("WARNING:", w)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Scaffold, validate, and pack unittest-audit-report deliverables.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1409,6 +1436,8 @@ def main(argv=None):
             if args.summary or args.md_dir or args.checkpoint_bundle:
                 print("ERROR: --summary/--md-dir/--checkpoint-bundle apply to json file mode, not a report directory")
                 return 1
+            _print_tool_identity(
+                path / "json" / "checkpoint-bundle.json", path)
             errors = validate_report_dir(path)
             if errors:
                 for e in errors: print("ERROR:", e)
@@ -1432,6 +1461,7 @@ def main(argv=None):
             bundle_root = bundle_path.resolve().parent
             if bundle_root.name == "json":
                 bundle_root = bundle_root.parent
+            _print_tool_identity(bundle_path, bundle_root)
             try:
                 bundle = _load_json(bundle_path)
                 b_errors, computed = checkpoint_gate.validate_bundle(
@@ -1444,10 +1474,19 @@ def main(argv=None):
                 errors.append(f"cannot read checkpoint bundle: {exc}")
         elif any(c.get("formal_result") == "PASS"
                  for c in _raw_checkpoint_entries(data)):
+            print(checkpoint_gate.format_tool_identity(
+                checkpoint_gate.tool_identity(),
+                label="validator tool"))
+            print("bundle tool: no checkpoint bundle given")
             errors.append("checkpoint formal PASS claimed but no "
                           "--checkpoint-bundle given; a formal gate "
                           "claim must validate against its evidence "
                           "bundle")
+        else:
+            print(checkpoint_gate.format_tool_identity(
+                checkpoint_gate.tool_identity(),
+                label="validator tool"))
+            print("bundle tool: no checkpoint bundle given")
         if args.md_dir:
             root = Path(args.md_dir).resolve().parent
             known_root = root if (root / "json").is_dir() or (root / "README.md").is_file() else None
