@@ -168,7 +168,14 @@ equals formal_result). Pack with
 `report_pack.py pack --checkpoint-bundle audit-work/checkpoint-bundle.json --checkpoint-evidence-root audit-work`
 so the bundle and its evidence files land in the deliverable;
 validation re-checks the bundle and refuses a formal PASS claim
-without it or against a retrospective bundle.
+without it or against a retrospective bundle. A legacy
+result-only PASS (no content_result/formal_result fields) is an
+unverified historical record, not a formal gate PASS, and needs
+no bundle; only a formal_result PASS claim backed by a
+revalidated bundle counts as formal. Likewise the pristine
+unsealed skeleton bundle scaffold writes is no formal claim at
+all: initialise a real bundle with checkpoint_gate.py init
+before recording gates.
 
 
 ## Phase 1. Explore: premise, inventory, risk map
