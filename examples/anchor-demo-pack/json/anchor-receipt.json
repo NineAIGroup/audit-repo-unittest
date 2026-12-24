@@ -1,0 +1,30 @@
+{
+  "anchors": [
+    {
+      "at": "2026-12-24T20:19:26.809207+00:00",
+      "backend": "command",
+      "command": "anchor-linear-comment NIN-878",
+      "external": true,
+      "reference": "url=https://linear.app/nineai/issue/NIN-878/a8-l1\u5916\u90e8-anchorbundle-hash-\u8cbc\u5230-author-\u6539\u5514\u5230\u5605\u5730\u65b9#comment-9cff1ae7 id=9cff1ae7-bb2b-4cef-98e0-d5b8a813d6d2",
+      "stdout_tail": "mo-pack)\\nbundle_sha256: 5b38339e81de6b789824ab2cc3b07095e34eaf4242f3a02bc8219e9f22224874\\nfiles: 2\\nanchored_at: 2026-12-24T20:19:25.358327+00:00\\nVerify: recompute the pack manifest (sha256 per file, canonical lines '<sha256>  <relpath>', receipt json/anchor-receipt.json excluded); the bundle hash must equal bundle_sha256 above.\\n\",\n    \"url\": \"https://linear.app/nineai/issue/NIN-878/a8-l1\u5916\u90e8-anchorbundle-hash-\u8cbc\u5230-author-\u6539\u5514\u5230\u5605\u5730\u65b9#comment-9cff1ae7\",\n    \"createdAt\": \"2026-12-24T20:19:27.744Z\"\n  }\n}"
+    }
+  ],
+  "bundle_sha256": "5b38339e81de6b789824ab2cc3b07095e34eaf4242f3a02bc8219e9f22224874",
+  "created_at": "2026-12-24T20:19:26.809237+00:00",
+  "deviations": [],
+  "files": [
+    {
+      "bytes": 478,
+      "path": "README.md",
+      "sha256": "7d7fa39dd9d601ec7707e2fc6f20b713f0bff5a441aa45a82a770698b5805894"
+    },
+    {
+      "bytes": 89,
+      "path": "json/raw.json",
+      "sha256": "3dad52ddecd7d8385256d0d0f2312b49a170b79245e13c1432def7853b0f1c22"
+    }
+  ],
+  "label": "NIN-878 A8-L1 demo pack (examples/anchor-demo-pack)",
+  "proof_level": "L1",
+  "schema": "anchor-receipt/1.0"
+}

@@ -33,6 +33,7 @@ Usage:
       [--evidence PATH ...] [--snapshot-dir DIR] [--json]
   auditctl.py gate <checkpoint_gate.py args...>
   auditctl.py pack <report_pack.py args...>
+  auditctl.py anchor <anchor.py args...>  (A8-L1, NIN-878)
 """
 import argparse
 import hashlib
@@ -47,6 +48,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import anchor
 import checkpoint_gate
 import report_pack
 
@@ -262,6 +264,8 @@ def main(argv=None):
         return checkpoint_gate.main(argv[1:])
     if argv and argv[0] == "pack":
         return report_pack.main(argv[1:])
+    if argv and argv[0] == "anchor":
+        return anchor.main(argv[1:])
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("preflight",
@@ -289,6 +293,8 @@ def main(argv=None):
     p.set_defaults(func=cmd_preflight)
     sub.add_parser("gate", help="pass through to checkpoint_gate.py")
     sub.add_parser("pack", help="pass through to report_pack.py")
+    sub.add_parser("anchor",
+                   help="pass through to anchor.py (A8-L1)")
     args = parser.parse_args(argv)
     return args.func(args)
 
