@@ -1,0 +1,217 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-24T20:19:18Z",
+  "repo": {
+    "name": "audit-repo-unittest evals/script-harness/sample",
+    "commit": "cf6b850215b2f470944bddfbb9cdaa15cc76c515"
+  },
+  "audit_sequence": 1,
+  "snapshot_kind": "ORIGINAL",
+  "audit": {
+    "method": "generic-adapter audit: script harness via scripts/mutation_runner.py + report_pack.py",
+    "mutation_set_id": "M1-M6 in audit-config.json",
+    "thresholds_summary": "Strong requires 0 survived sampled mutations; recorded before the run in run_proof.py label rule.",
+    "toolkit_name": "audit-repo-unittest toolkit"
+  },
+  "verdict": {
+    "label": "Useful with important gaps",
+    "label_app_only": "Useful with important gaps",
+    "label_app_only_basis": "sample is app-only; no CI scripts in scope",
+    "score_indicative": {
+      "overall_10": null,
+      "overall_is_official": false,
+      "overall_basis": "no numeric score assigned; label only",
+      "app_only_10": null,
+      "app_only_is_official": false,
+      "app_only_basis": "no numeric score assigned"
+    },
+    "verdict_scale_enum": [
+      "No tests",
+      "Decorative",
+      "Weak",
+      "Useful with important gaps",
+      "Strong"
+    ]
+  },
+  "metrics": {
+    "tests_total_defined": 9,
+    "tests_executed": 9,
+    "tests_passed": 9,
+    "tests_failed": 0,
+    "tests_skipped": 0,
+    "pass_rate_pct": 100.0,
+    "pass_rate_of_defined_pct": 100.0,
+    "assertions": null,
+    "assertions_source": "not_checked: harness checks are print comparisons",
+    "baseline_runs": 3,
+    "flaky_runs_observed": 0,
+    "duration_seconds_median": null,
+    "duration_source": "not recorded (not_checked)"
+  },
+  "coverage": {
+    "tool": "not_checked: script harness has no coverage hook",
+    "statements_total": null,
+    "statements_missed": null,
+    "coverage_pct": null,
+    "modules": []
+  },
+  "test_quality": {
+    "strengths": [
+      "exact expected values printed per check"
+    ],
+    "weaknesses": [
+      "B2 internal punctuation untested (see findings)"
+    ]
+  },
+  "mutations": {
+    "total_sampled": 6,
+    "killed": 5,
+    "survived": 1,
+    "infra_error": 0,
+    "timeout": 0,
+    "kill_rate_pct": 83.3,
+    "kill_rate_of_sampled_pct": 83.3,
+    "kill_rate_formula": "killed / (killed + survived)",
+    "results": [
+      {
+        "id": "M1",
+        "behaviour": "B1 slugify joins with '-'",
+        "break_applied": "join with '_' instead",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED"
+      },
+      {
+        "id": "M2",
+        "behaviour": "B2 slugify strips internal punctuation",
+        "break_applied": "internal commas kept in slug",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT"
+      },
+      {
+        "id": "M3",
+        "behaviour": "B3 clamp upper bound",
+        "break_applied": "clamp ignores hi bound",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED"
+      },
+      {
+        "id": "M4",
+        "behaviour": "B4 parse_port upper bound 65535",
+        "break_applied": "port bound raised to 99999",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED"
+      },
+      {
+        "id": "M5",
+        "behaviour": "B5 initials uppercased",
+        "break_applied": "initials lowercased",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED"
+      },
+      {
+        "id": "M6",
+        "behaviour": "B1 slugify lowercases",
+        "break_applied": "slugify does not lowercase",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "title": "Survived mutation M2: internal commas kept in slug",
+      "area": "script-harness sample",
+      "behaviour": "B2 slugify strips internal punctuation",
+      "source_type": "mutation",
+      "risk": "behaviour can break without any test failing",
+      "priority": "P1",
+      "fixture_needed": "none; add an exact assertion for this behaviour",
+      "evidence": "evidence/mutation-summary.tsv",
+      "effect_if_broken": "silent regression in the sample behaviour",
+      "prototype_test": null,
+      "status_headline": "open",
+      "status_app_only": "open"
+    }
+  ],
+  "owner_decisions": [],
+  "suggestions": [
+    {
+      "priority": "P1",
+      "title": "Add exact assertion for each survived mutation",
+      "finding_ids": [
+        "F1"
+      ],
+      "owner_decision_ids": [],
+      "test_names": [],
+      "prototype_status": "NONE"
+    }
+  ],
+  "inventory_summary": {
+    "counting_method": "B1-B5 behaviours listed in sample/app.py header",
+    "behaviours_total": 5,
+    "behaviours_with_no_test": 0,
+    "areas": [],
+    "prose_discrepancy_note": "none"
+  },
+  "history": [],
+  "pstack_skills": [],
+  "openspec": {
+    "cli_version": null,
+    "pinned_commit": null,
+    "install_route": "not used",
+    "used_in": "not used",
+    "changes": []
+  },
+  "agent_communication": {
+    "marker_format": "none",
+    "marker_aliases": {},
+    "applied_to": "none",
+    "rule": "none"
+  },
+  "checkpoints": [],
+  "same_vendor_reviewer_caveat": "Proof run by the implementing agent; independent review is the PR review, not claimed here.",
+  "limits": [
+    "Coverage not_checked: harness has no coverage hook; coverage_pct null, not estimated.",
+    "Assertion count and duration not_checked (null).",
+    "Test-quality dimension low confidence: PASS/FAIL lines show outcomes, not assertion strength per check.",
+    "Mutation sample is 6 hand-picked breaks, not exhaustive.",
+    "checkpoints empty: legacy result-only report, no formal gate claim."
+  ],
+  "evidence_index": [
+    {
+      "base": "evals/script-harness",
+      "path": "evidence/baseline.log",
+      "kind": "log"
+    },
+    {
+      "base": "evals/script-harness",
+      "path": "evidence/mutation-summary.tsv",
+      "kind": "log"
+    }
+  ]
+}
