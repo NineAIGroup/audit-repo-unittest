@@ -96,10 +96,21 @@ On conflict, audit-summary.json wins for decision numbers and
 raw.json wins for raw evidence. Scaffold, fill, then validate the
 whole folder before the deliverable checkpoint:
 
+    scripts/checkpoint_gate.py init audit-work/checkpoint-bundle.json \
+        --author-session sha256:<12 hex>
     scripts/report_pack.py scaffold --out unittest-audit-report
     scripts/report_pack.py validate unittest-audit-report
     scripts/report_pack.py pack --md-dir mds --json raw.json \
         --summary audit-summary.json --readme README.md --out unittest-audit-report
+
+Checkpoint gates CP-A..CP-D are enforced with
+scripts/checkpoint_gate.py: a hash-chained evidence bundle records
+phase stamps, independent reviewer sessions, required checklist
+items, and evidence hashes; advancing to the next phase is refused
+until the preceding gate computes to formal PASS, and report
+validation refuses a formal PASS claim without a valid bundle.
+Retrospective review stays content-honest and formal FAIL. See
+AGENT.md, Checkpoint gates.
 
 Legacy single-file deliverables (mds/ + json/report.json) still
 validate and pack: omit --summary/--readme when packing, or validate

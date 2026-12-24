@@ -12,3 +12,12 @@ Check:
 - Pins: vendor commits equal recorded hashes, only intended skill paths checked out, licence files present.
 - Script review claims in the setup notes match the scripts on disk, read the one bundled helper line by line yourself.
 - No global install locations were touched. Bare command resolution on PATH matches the pinned tools or the plan uses absolute paths.
+
+Record this gate in the checkpoint bundle before the next phase
+starts (scripts/checkpoint_gate.py record --gate CP-B), with
+the reviewer session in sha256:<12 hex> form, evidence files under
+the experiment folder, and every required checklist item:
+clean_tree, manifests, pins, script_review, isolation. The formal verdict is computed from timing,
+reviewer independence, checklist, and evidence hashes; a review
+recorded after the next phase starts is retrospective and formal
+FAIL however sound the content is.

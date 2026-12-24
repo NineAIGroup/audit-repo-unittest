@@ -11,3 +11,12 @@ Check:
 - Safety: no global installs planned, no writes to original planned, destructive steps have a preservation step first.
 - Gates: every later phase has a verification gate before it starts, and small actions are exempt by name.
 - Fallbacks stated for rejected skills and failed tool installs.
+
+Record this gate in the checkpoint bundle before the next phase
+starts (scripts/checkpoint_gate.py record --gate CP-A), with
+the reviewer session in sha256:<12 hex> form, evidence files under
+the experiment folder, and every required checklist item:
+requirement_coverage, safety, gate_placement, fallbacks. The formal verdict is computed from timing,
+reviewer independence, checklist, and evidence hashes; a review
+recorded after the next phase starts is retrospective and formal
+FAIL however sound the content is.

@@ -106,6 +106,70 @@ markers section, then a reviewed-by line and an Attention section.
 Same-vendor reviewers must say so. Cross-vendor review is a bonus
 never to be claimed without evidence.
 
+### Gate enforcement: the bundle, not the prose
+
+The paragraph above is not enforcement by itself. A finished audit
+once ran every phase first and had its gates judged afterwards:
+content sound, formal gates FAIL. So each audit keeps a checkpoint
+evidence bundle (`scripts/checkpoint_gate.py`, skeleton in
+templates/checkpoint-bundle-skeleton.json) in the experiment folder,
+and the tool, not memory, decides whether a phase may start:
+
+    scripts/checkpoint_gate.py init audit-work/checkpoint-bundle.json \
+        --author-session sha256:<12 hex of author session>
+    scripts/checkpoint_gate.py advance audit-work/checkpoint-bundle.json --to plan
+    # ... plan work; stamp the phase end, reviewer reviews ...
+    scripts/checkpoint_gate.py phase audit-work/checkpoint-bundle.json plan --end
+    scripts/checkpoint_gate.py record audit-work/checkpoint-bundle.json \
+        --gate CP-A --content-verdict PASS \
+        --reviewer-session sha256:<12 hex of reviewer session> \
+        --evidence audit-work/plan.md \
+        --check requirement_coverage=pass --check safety=pass \
+        --check gate_placement=pass --check fallbacks=pass
+    scripts/checkpoint_gate.py advance audit-work/checkpoint-bundle.json --to setup
+
+Evidence paths are stored relative to the bundle directory and must
+live inside it, so keep evidence under the experiment folder. The
+same shape repeats per gate: end the phase, independent reviewer
+records content verdict plus every required checklist item (ids are
+fixed per gate in the tool and listed in each checkpoint template),
+then advance. `advance` refuses while the preceding gate computes
+to formal FAIL or PENDING, so setup, core, and deliverable cannot
+be stamped into existence past a failed or skipped gate. After
+CP-D, `checkpoint_gate.py handback <bundle>` stamps handback and
+closes gate records. `validate --require-complete` must pass before
+the report claims any formal gate PASS.
+
+Formal PASS is computed, never asserted. It requires content PASS,
+a reviewer session different from the author session, review
+stamped after the gated phase ended and before the next phase
+started (CP-D: before handback), all required checklist items
+passing, evidence files present with matching sha256, and no
+recorded deviation. Content verdict and formal verdict are separate
+fields: retrospective content can be PASS while the formal gate is
+FAIL, and that is how it is recorded. A deviation is an honest
+record, never a PASS. A FAIL record may be superseded by a fix
+round while the next phase has not started; the hash-chained ledger
+inside the bundle keeps both entries, and editing stamps, verdicts,
+or evidence after sealing breaks validation.
+
+Limits, stated plainly: the tool proves internal consistency,
+timing order, independence of session ids, and evidence integrity.
+It has no trusted timestamp authority, so a bundle fabricated
+wholesale with consistent stamps cannot be detected by the tool
+alone, and it cannot make an agent run the reviewer at all. What
+it removes is the quiet path: skipping, self-reviewing, losing
+evidence, or judging late now produces a formal FAIL that blocks
+advance and report validation, instead of a paragraph of prose.
+
+In the report, each CP-A..CP-D checkpoint row carries
+content_result, formal_result, and deviation beside result (result
+equals formal_result). Pack with
+`report_pack.py pack --checkpoint-bundle audit-work/checkpoint-bundle.json --checkpoint-evidence-root audit-work`
+so the bundle and its evidence files land in the deliverable;
+validation re-checks the bundle and refuses a formal PASS claim
+without it or against a retrospective bundle.
+
 
 ## Phase 1. Explore: premise, inventory, risk map
 
