@@ -1,0 +1,66 @@
+{
+  "schema_version": "checkpoint-gate/1.0",
+  "audit_id": "example-audit",
+  "author_session": "sha256:000000000000",
+  "handback_at": null,
+  "phases": {
+    "plan": {
+      "started_at": null,
+      "ended_at": null
+    },
+    "setup": {
+      "started_at": null,
+      "ended_at": null
+    },
+    "core": {
+      "started_at": null,
+      "ended_at": null
+    },
+    "deliverable": {
+      "started_at": null,
+      "ended_at": null
+    }
+  },
+  "checkpoints": [
+    {
+      "gate": "CP-A",
+      "content_verdict": "PENDING",
+      "formal_verdict": "PENDING",
+      "reviewer_session": null,
+      "reviewed_at": null,
+      "evidence": [],
+      "checklist": [],
+      "deviation": null
+    },
+    {
+      "gate": "CP-B",
+      "content_verdict": "PENDING",
+      "formal_verdict": "PENDING",
+      "reviewer_session": null,
+      "reviewed_at": null,
+      "evidence": [],
+      "checklist": [],
+      "deviation": null
+    },
+    {
+      "gate": "CP-C",
+      "content_verdict": "PENDING",
+      "formal_verdict": "PENDING",
+      "reviewer_session": null,
+      "reviewed_at": null,
+      "evidence": [],
+      "checklist": [],
+      "deviation": null
+    },
+    {
+      "gate": "CP-D",
+      "content_verdict": "PENDING",
+      "formal_verdict": "PENDING",
+      "reviewer_session": null,
+      "reviewed_at": null,
+      "evidence": [],
+      "checklist": [],
+      "deviation": null
+    }
+  ]
+}
