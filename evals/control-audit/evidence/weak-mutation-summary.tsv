@@ -1,0 +1,11 @@
+id	behaviour	mutation	result	exit	seconds	command	failing_tests
+D1	B1 check_token exact non-empty token	auth bypass: empty token accepted	SURVIVED	0	1.0	/usr/bin/python3 -m unittest test_app	
+D2	B2 create_user invalid email -> 400	wrong error code: invalid email returns 200	SURVIVED	0	1.2	/usr/bin/python3 -m unittest test_app	
+D3	B3 exchange_rate unknown currency raises	silent fallback: unknown currency returns USD rate	SURVIVED	0	1.0	/usr/bin/python3 -m unittest test_app	
+D4	B4 Cache TTL honoured	stale cache: expired entries still returned	SURVIVED	0	1.4	/usr/bin/python3 -m unittest test_app	
+D5	B5 resolve_alias usr->user, cfg->config	missing alias: 'usr' not resolved	SURVIVED	0	1.1	/usr/bin/python3 -m unittest test_app	
+D6	B6 paginate 0-based pages	pagination off-by-one: first item of each page skipped	SURVIVED	0	1.0	/usr/bin/python3 -m unittest test_app	
+D7	B7 round_money half-up	rounding truncates instead of half-up	SURVIVED	0	1.1	/usr/bin/python3 -m unittest test_app	
+D8	B8 can_delete admin only	permission: viewer may also delete	SURVIVED	0	1.1	/usr/bin/python3 -m unittest test_app	
+D9	B9 token expires at exp	expiry boundary: token still valid at exp	SURVIVED	0	1.2	/usr/bin/python3 -m unittest test_app	
+D10	B10 sort_names ascending case-insensitive	sort descending instead of ascending	SURVIVED	0	1.0	/usr/bin/python3 -m unittest test_app	

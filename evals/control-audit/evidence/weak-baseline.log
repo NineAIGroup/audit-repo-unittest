@@ -1,0 +1,16 @@
+test_alias (test_app.TestWeak.test_alias) ... ok
+test_cache (test_app.TestWeak.test_cache) ... ok
+test_can_delete (test_app.TestWeak.test_can_delete) ... ok
+test_create_user (test_app.TestWeak.test_create_user) ... ok
+test_create_user_invalid (test_app.TestWeak.test_create_user_invalid) ... ok
+test_exchange_rate (test_app.TestWeak.test_exchange_rate) ... ok
+test_paginate (test_app.TestWeak.test_paginate) ... ok
+test_round_money (test_app.TestWeak.test_round_money) ... ok
+test_sort_names (test_app.TestWeak.test_sort_names) ... ok
+test_token (test_app.TestWeak.test_token) ... ok
+test_token_valid (test_app.TestWeak.test_token_valid) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.001s
+
+OK

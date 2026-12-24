@@ -1,0 +1,231 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-24T20:23:20Z",
+  "repo": {
+    "name": "audit-repo-unittest control-strong",
+    "commit": "cf6b850215b2f470944bddfbb9cdaa15cc76c515"
+  },
+  "audit_sequence": 1,
+  "snapshot_kind": "ORIGINAL",
+  "audit": {
+    "method": "control audit: planted-defect mutations via mutation_runner.py, grades from thresholds.json",
+    "mutation_set_id": "D1-D10 fixtures/defects.json",
+    "thresholds_summary": "pre-registered in thresholds.json before the run; not tuned to result",
+    "toolkit_name": "audit-repo-unittest toolkit"
+  },
+  "verdict": {
+    "label": "Strong",
+    "label_app_only": "Strong",
+    "label_app_only_basis": "control fixture is app-only",
+    "score_indicative": {
+      "overall_10": 10.0,
+      "overall_is_official": false,
+      "overall_basis": "kill_rate_pct/10, indicative only",
+      "app_only_10": 10.0,
+      "app_only_is_official": false,
+      "app_only_basis": "kill_rate_pct/10, indicative only"
+    },
+    "verdict_scale_enum": [
+      "No tests",
+      "Decorative",
+      "Weak",
+      "Useful with important gaps",
+      "Strong"
+    ]
+  },
+  "metrics": {
+    "tests_total_defined": 10,
+    "tests_executed": 10,
+    "tests_passed": 10,
+    "tests_failed": 0,
+    "tests_skipped": 0,
+    "pass_rate_pct": 100.0,
+    "pass_rate_of_defined_pct": 100.0,
+    "assertions": null,
+    "assertions_source": "not_checked",
+    "baseline_runs": 3,
+    "flaky_runs_observed": 0,
+    "duration_seconds_median": null,
+    "duration_source": "not_checked"
+  },
+  "coverage": {
+    "tool": "not_checked",
+    "statements_total": null,
+    "statements_missed": null,
+    "coverage_pct": null,
+    "modules": []
+  },
+  "test_quality": {
+    "strengths": [],
+    "weaknesses": [
+      "0 of 10 planted defects escape"
+    ]
+  },
+  "mutations": {
+    "total_sampled": 10,
+    "killed": 10,
+    "survived": 0,
+    "infra_error": 0,
+    "timeout": 0,
+    "kill_rate_pct": 100.0,
+    "kill_rate_of_sampled_pct": 100.0,
+    "kill_rate_formula": "killed / (killed + survived)",
+    "results": [
+      {
+        "id": "D1",
+        "behaviour": "B1 check_token exact non-empty token",
+        "break_applied": "auth bypass: empty token accepted",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED"
+      },
+      {
+        "id": "D2",
+        "behaviour": "B2 create_user invalid email -> 400",
+        "break_applied": "wrong error code: invalid email returns 200",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED"
+      },
+      {
+        "id": "D3",
+        "behaviour": "B3 exchange_rate unknown currency raises",
+        "break_applied": "silent fallback: unknown currency returns USD rate",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED"
+      },
+      {
+        "id": "D4",
+        "behaviour": "B4 Cache TTL honoured",
+        "break_applied": "stale cache: expired entries still returned",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED"
+      },
+      {
+        "id": "D5",
+        "behaviour": "B5 resolve_alias usr->user, cfg->config",
+        "break_applied": "missing alias: 'usr' not resolved",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED"
+      },
+      {
+        "id": "D6",
+        "behaviour": "B6 paginate 0-based pages",
+        "break_applied": "pagination off-by-one: first item of each page skipped",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED"
+      },
+      {
+        "id": "D7",
+        "behaviour": "B7 round_money half-up",
+        "break_applied": "rounding truncates instead of half-up",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED"
+      },
+      {
+        "id": "D8",
+        "behaviour": "B8 can_delete admin only",
+        "break_applied": "permission: viewer may also delete",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED"
+      },
+      {
+        "id": "D9",
+        "behaviour": "B9 token expires at exp",
+        "break_applied": "expiry boundary: token still valid at exp",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED"
+      },
+      {
+        "id": "D10",
+        "behaviour": "B10 sort_names ascending case-insensitive",
+        "break_applied": "sort descending instead of ascending",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED"
+      }
+    ]
+  },
+  "findings": [],
+  "owner_decisions": [],
+  "suggestions": [],
+  "inventory_summary": {
+    "counting_method": "B1-B10 in fixtures/correct/app.py header",
+    "behaviours_total": 10,
+    "behaviours_with_no_test": 0,
+    "areas": [],
+    "prose_discrepancy_note": "none"
+  },
+  "history": [],
+  "pstack_skills": [],
+  "openspec": {
+    "cli_version": null,
+    "pinned_commit": null,
+    "install_route": "not used",
+    "used_in": "not used",
+    "changes": []
+  },
+  "agent_communication": {
+    "marker_format": "none",
+    "marker_aliases": {},
+    "applied_to": "none",
+    "rule": "none"
+  },
+  "checkpoints": [],
+  "same_vendor_reviewer_caveat": "Not blind: fixture author ran this audit; see README limits.",
+  "limits": [
+    "Not a blind run; planted list pending human confirmation.",
+    "Mutation set is the planted list: recall by construction; discrimination claim is grade/score separation only.",
+    "Coverage/assertions/duration not_checked (null).",
+    "checkpoints empty: legacy result-only, no formal claim."
+  ],
+  "evidence_index": [
+    {
+      "base": "evals/control-audit",
+      "path": "evidence/strong-baseline.log",
+      "kind": "log"
+    },
+    {
+      "base": "evals/control-audit",
+      "path": "evidence/strong-mutation-summary.tsv",
+      "kind": "log"
+    }
+  ]
+}

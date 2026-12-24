@@ -1,0 +1,8 @@
+metric	weak	strong	threshold	met
+grade	Decorative	Strong	weak >=2 grades below strong (gap=3)	yes
+kill_rate_pct	0.0	100.0	pre-registered grade bands	-
+score_indicative_10	0.0	10.0	-	-
+findings	10	0	-	-
+planted_reported_or_escaped	10/10	-	>= 8/10	yes
+false_positives	0	0	<= 1 each	yes
+pack_validate_exit	0	0	0	yes

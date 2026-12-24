@@ -1,0 +1,382 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-24T20:23:10Z",
+  "repo": {
+    "name": "audit-repo-unittest control-weak",
+    "commit": "cf6b850215b2f470944bddfbb9cdaa15cc76c515"
+  },
+  "audit_sequence": 1,
+  "snapshot_kind": "ORIGINAL",
+  "audit": {
+    "method": "control audit: planted-defect mutations via mutation_runner.py, grades from thresholds.json",
+    "mutation_set_id": "D1-D10 fixtures/defects.json",
+    "thresholds_summary": "pre-registered in thresholds.json before the run; not tuned to result",
+    "toolkit_name": "audit-repo-unittest toolkit"
+  },
+  "verdict": {
+    "label": "Decorative",
+    "label_app_only": "Decorative",
+    "label_app_only_basis": "control fixture is app-only",
+    "score_indicative": {
+      "overall_10": 0.0,
+      "overall_is_official": false,
+      "overall_basis": "kill_rate_pct/10, indicative only",
+      "app_only_10": 0.0,
+      "app_only_is_official": false,
+      "app_only_basis": "kill_rate_pct/10, indicative only"
+    },
+    "verdict_scale_enum": [
+      "No tests",
+      "Decorative",
+      "Weak",
+      "Useful with important gaps",
+      "Strong"
+    ]
+  },
+  "metrics": {
+    "tests_total_defined": 11,
+    "tests_executed": 11,
+    "tests_passed": 11,
+    "tests_failed": 0,
+    "tests_skipped": 0,
+    "pass_rate_pct": 100.0,
+    "pass_rate_of_defined_pct": 100.0,
+    "assertions": null,
+    "assertions_source": "not_checked",
+    "baseline_runs": 3,
+    "flaky_runs_observed": 0,
+    "duration_seconds_median": null,
+    "duration_source": "not_checked"
+  },
+  "coverage": {
+    "tool": "not_checked",
+    "statements_total": null,
+    "statements_missed": null,
+    "coverage_pct": null,
+    "modules": []
+  },
+  "test_quality": {
+    "strengths": [],
+    "weaknesses": [
+      "10 of 10 planted defects escape"
+    ]
+  },
+  "mutations": {
+    "total_sampled": 10,
+    "killed": 0,
+    "survived": 10,
+    "infra_error": 0,
+    "timeout": 0,
+    "kill_rate_pct": 0.0,
+    "kill_rate_of_sampled_pct": 0.0,
+    "kill_rate_formula": "killed / (killed + survived)",
+    "results": [
+      {
+        "id": "D1",
+        "behaviour": "B1 check_token exact non-empty token",
+        "break_applied": "auth bypass: empty token accepted",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT"
+      },
+      {
+        "id": "D2",
+        "behaviour": "B2 create_user invalid email -> 400",
+        "break_applied": "wrong error code: invalid email returns 200",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT"
+      },
+      {
+        "id": "D3",
+        "behaviour": "B3 exchange_rate unknown currency raises",
+        "break_applied": "silent fallback: unknown currency returns USD rate",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT"
+      },
+      {
+        "id": "D4",
+        "behaviour": "B4 Cache TTL honoured",
+        "break_applied": "stale cache: expired entries still returned",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT"
+      },
+      {
+        "id": "D5",
+        "behaviour": "B5 resolve_alias usr->user, cfg->config",
+        "break_applied": "missing alias: 'usr' not resolved",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT"
+      },
+      {
+        "id": "D6",
+        "behaviour": "B6 paginate 0-based pages",
+        "break_applied": "pagination off-by-one: first item of each page skipped",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT"
+      },
+      {
+        "id": "D7",
+        "behaviour": "B7 round_money half-up",
+        "break_applied": "rounding truncates instead of half-up",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT"
+      },
+      {
+        "id": "D8",
+        "behaviour": "B8 can_delete admin only",
+        "break_applied": "permission: viewer may also delete",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT"
+      },
+      {
+        "id": "D9",
+        "behaviour": "B9 token expires at exp",
+        "break_applied": "expiry boundary: token still valid at exp",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT"
+      },
+      {
+        "id": "D10",
+        "behaviour": "B10 sort_names ascending case-insensitive",
+        "break_applied": "sort descending instead of ascending",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "title": "Survived D1: auth bypass: empty token accepted",
+      "area": "control-weak",
+      "behaviour": "B1 check_token exact non-empty token",
+      "source_type": "mutation",
+      "risk": "planted defect escapes this suite undetected",
+      "priority": "P0",
+      "fixture_needed": "none; exact assertion for this behaviour",
+      "evidence": "evidence/weak-mutation-summary.tsv",
+      "effect_if_broken": "defect ships silently",
+      "prototype_test": null,
+      "status_headline": "open",
+      "status_app_only": "open"
+    },
+    {
+      "id": "F2",
+      "title": "Survived D2: wrong error code: invalid email returns 200",
+      "area": "control-weak",
+      "behaviour": "B2 create_user invalid email -> 400",
+      "source_type": "mutation",
+      "risk": "planted defect escapes this suite undetected",
+      "priority": "P0",
+      "fixture_needed": "none; exact assertion for this behaviour",
+      "evidence": "evidence/weak-mutation-summary.tsv",
+      "effect_if_broken": "defect ships silently",
+      "prototype_test": null,
+      "status_headline": "open",
+      "status_app_only": "open"
+    },
+    {
+      "id": "F3",
+      "title": "Survived D3: silent fallback: unknown currency returns USD rate",
+      "area": "control-weak",
+      "behaviour": "B3 exchange_rate unknown currency raises",
+      "source_type": "mutation",
+      "risk": "planted defect escapes this suite undetected",
+      "priority": "P0",
+      "fixture_needed": "none; exact assertion for this behaviour",
+      "evidence": "evidence/weak-mutation-summary.tsv",
+      "effect_if_broken": "defect ships silently",
+      "prototype_test": null,
+      "status_headline": "open",
+      "status_app_only": "open"
+    },
+    {
+      "id": "F4",
+      "title": "Survived D4: stale cache: expired entries still returned",
+      "area": "control-weak",
+      "behaviour": "B4 Cache TTL honoured",
+      "source_type": "mutation",
+      "risk": "planted defect escapes this suite undetected",
+      "priority": "P0",
+      "fixture_needed": "none; exact assertion for this behaviour",
+      "evidence": "evidence/weak-mutation-summary.tsv",
+      "effect_if_broken": "defect ships silently",
+      "prototype_test": null,
+      "status_headline": "open",
+      "status_app_only": "open"
+    },
+    {
+      "id": "F5",
+      "title": "Survived D5: missing alias: 'usr' not resolved",
+      "area": "control-weak",
+      "behaviour": "B5 resolve_alias usr->user, cfg->config",
+      "source_type": "mutation",
+      "risk": "planted defect escapes this suite undetected",
+      "priority": "P0",
+      "fixture_needed": "none; exact assertion for this behaviour",
+      "evidence": "evidence/weak-mutation-summary.tsv",
+      "effect_if_broken": "defect ships silently",
+      "prototype_test": null,
+      "status_headline": "open",
+      "status_app_only": "open"
+    },
+    {
+      "id": "F6",
+      "title": "Survived D6: pagination off-by-one: first item of each page skipped",
+      "area": "control-weak",
+      "behaviour": "B6 paginate 0-based pages",
+      "source_type": "mutation",
+      "risk": "planted defect escapes this suite undetected",
+      "priority": "P0",
+      "fixture_needed": "none; exact assertion for this behaviour",
+      "evidence": "evidence/weak-mutation-summary.tsv",
+      "effect_if_broken": "defect ships silently",
+      "prototype_test": null,
+      "status_headline": "open",
+      "status_app_only": "open"
+    },
+    {
+      "id": "F7",
+      "title": "Survived D7: rounding truncates instead of half-up",
+      "area": "control-weak",
+      "behaviour": "B7 round_money half-up",
+      "source_type": "mutation",
+      "risk": "planted defect escapes this suite undetected",
+      "priority": "P0",
+      "fixture_needed": "none; exact assertion for this behaviour",
+      "evidence": "evidence/weak-mutation-summary.tsv",
+      "effect_if_broken": "defect ships silently",
+      "prototype_test": null,
+      "status_headline": "open",
+      "status_app_only": "open"
+    },
+    {
+      "id": "F8",
+      "title": "Survived D8: permission: viewer may also delete",
+      "area": "control-weak",
+      "behaviour": "B8 can_delete admin only",
+      "source_type": "mutation",
+      "risk": "planted defect escapes this suite undetected",
+      "priority": "P0",
+      "fixture_needed": "none; exact assertion for this behaviour",
+      "evidence": "evidence/weak-mutation-summary.tsv",
+      "effect_if_broken": "defect ships silently",
+      "prototype_test": null,
+      "status_headline": "open",
+      "status_app_only": "open"
+    },
+    {
+      "id": "F9",
+      "title": "Survived D9: expiry boundary: token still valid at exp",
+      "area": "control-weak",
+      "behaviour": "B9 token expires at exp",
+      "source_type": "mutation",
+      "risk": "planted defect escapes this suite undetected",
+      "priority": "P0",
+      "fixture_needed": "none; exact assertion for this behaviour",
+      "evidence": "evidence/weak-mutation-summary.tsv",
+      "effect_if_broken": "defect ships silently",
+      "prototype_test": null,
+      "status_headline": "open",
+      "status_app_only": "open"
+    },
+    {
+      "id": "F10",
+      "title": "Survived D10: sort descending instead of ascending",
+      "area": "control-weak",
+      "behaviour": "B10 sort_names ascending case-insensitive",
+      "source_type": "mutation",
+      "risk": "planted defect escapes this suite undetected",
+      "priority": "P0",
+      "fixture_needed": "none; exact assertion for this behaviour",
+      "evidence": "evidence/weak-mutation-summary.tsv",
+      "effect_if_broken": "defect ships silently",
+      "prototype_test": null,
+      "status_headline": "open",
+      "status_app_only": "open"
+    }
+  ],
+  "owner_decisions": [],
+  "suggestions": [],
+  "inventory_summary": {
+    "counting_method": "B1-B10 in fixtures/correct/app.py header",
+    "behaviours_total": 10,
+    "behaviours_with_no_test": 0,
+    "areas": [],
+    "prose_discrepancy_note": "none"
+  },
+  "history": [],
+  "pstack_skills": [],
+  "openspec": {
+    "cli_version": null,
+    "pinned_commit": null,
+    "install_route": "not used",
+    "used_in": "not used",
+    "changes": []
+  },
+  "agent_communication": {
+    "marker_format": "none",
+    "marker_aliases": {},
+    "applied_to": "none",
+    "rule": "none"
+  },
+  "checkpoints": [],
+  "same_vendor_reviewer_caveat": "Not blind: fixture author ran this audit; see README limits.",
+  "limits": [
+    "Not a blind run; planted list pending human confirmation.",
+    "Mutation set is the planted list: recall by construction; discrimination claim is grade/score separation only.",
+    "Coverage/assertions/duration not_checked (null).",
+    "checkpoints empty: legacy result-only, no formal claim."
+  ],
+  "evidence_index": [
+    {
+      "base": "evals/control-audit",
+      "path": "evidence/weak-baseline.log",
+      "kind": "log"
+    },
+    {
+      "base": "evals/control-audit",
+      "path": "evidence/weak-mutation-summary.tsv",
+      "kind": "log"
+    }
+  ]
+}

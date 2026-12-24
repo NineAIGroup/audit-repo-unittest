@@ -1,0 +1,15 @@
+test_aliases (test_app.TestStrong.test_aliases) ... ok
+test_cache_ttl (test_app.TestStrong.test_cache_ttl) ... ok
+test_can_delete_admin_only (test_app.TestStrong.test_can_delete_admin_only) ... ok
+test_create_user_codes (test_app.TestStrong.test_create_user_codes) ... ok
+test_exchange_rate_unknown_raises (test_app.TestStrong.test_exchange_rate_unknown_raises) ... ok
+test_paginate_exact (test_app.TestStrong.test_paginate_exact) ... ok
+test_round_money_half_up (test_app.TestStrong.test_round_money_half_up) ... ok
+test_sort_names_ascending (test_app.TestStrong.test_sort_names_ascending) ... ok
+test_token_exact (test_app.TestStrong.test_token_exact) ... ok
+test_token_expiry_boundary (test_app.TestStrong.test_token_expiry_boundary) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.001s
+
+OK
