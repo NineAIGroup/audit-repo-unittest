@@ -60,6 +60,33 @@ verified findings separate from subjective suggestions, and prove each
 suggested test with a prototype that fails against the mutant and passes
 against the original code.
 
+## Supported adapters and discover
+
+Run discover first; it declares what can actually be measured
+for a repo and reports unsupported dimensions as `not_checked`
+with a reason instead of estimating:
+
+    scripts/audit_discover.py --repo path/to/repo
+    # after A4b merges, also: scripts/auditctl.py discover --repo path/to/repo
+
+Supported adapters:
+
+- **pytest/unittest + coverage.py** (Python): inventory,
+  baseline, coverage and config-declared mutation for
+  pytest-style and unittest suites (`scripts/audit_pytest_adapter.py`,
+  sample config in `evals/sample/audit.yaml`).
+- **Generic** (any stack): declare setup/test/list_tests/
+  coverage commands in `audit.yaml` and the generic adapter
+  records exit-code pass/fail plus counts only when a declared
+  parser (JUnit XML, TAP, JSON lines, regex) can read them;
+  otherwise counts are `null` at `low` confidence
+  (`scripts/audit_adapter.py`, sample in
+  `evals/script-harness/`). The generic adapter does not
+  mutate.
+
+Anything else is `not_checked` until an `audit.yaml` declares
+its commands. Discover executes no repo code.
+
 ## Known limits
 
 State these in every report. Do not claim generality the evidence lacks.
