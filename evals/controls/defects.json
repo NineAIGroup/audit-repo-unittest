@@ -1,0 +1,86 @@
+{
+  "status": "PENDING_HUMAN_CONFIRMATION",
+  "note": "Planted-defect list drafted by implementing agent; NOT final until confirmed by Human (Chan / Feibi classmate) via Mimi classmate. Do not treat as approved ground truth yet.",
+  "defects": [
+    {
+      "id": "D1",
+      "behaviour": "B1 check_token exact non-empty token",
+      "defect": "auth bypass: empty token accepted",
+      "file": "app.py",
+      "old": "return bool(token) and token == EXPECTED_TOKEN",
+      "new": "return token == EXPECTED_TOKEN or token == \"\""
+    },
+    {
+      "id": "D2",
+      "behaviour": "B2 create_user invalid email -> 400",
+      "defect": "wrong error code: invalid email returns 200",
+      "file": "app.py",
+      "old": "return 400, {\"error\": \"invalid email\"}",
+      "new": "return 200, {\"error\": \"invalid email\"}"
+    },
+    {
+      "id": "D3",
+      "behaviour": "B3 exchange_rate unknown currency raises",
+      "defect": "silent fallback: unknown currency returns USD rate",
+      "file": "app.py",
+      "old": "raise KeyError(f\"unknown currency: {currency}\")",
+      "new": "return RATES[\"USD\"]"
+    },
+    {
+      "id": "D4",
+      "behaviour": "B4 Cache TTL honoured",
+      "defect": "stale cache: expired entries still returned",
+      "file": "app.py",
+      "old": "if now - stored_at > self.ttl:",
+      "new": "if False:"
+    },
+    {
+      "id": "D5",
+      "behaviour": "B5 resolve_alias usr->user, cfg->config",
+      "defect": "missing alias: 'usr' not resolved",
+      "file": "app.py",
+      "old": "ALIASES = {\"usr\": \"user\", \"cfg\": \"config\"}",
+      "new": "ALIASES = {\"cfg\": \"config\"}"
+    },
+    {
+      "id": "D6",
+      "behaviour": "B6 paginate 0-based pages",
+      "defect": "pagination off-by-one: first item of each page skipped",
+      "file": "app.py",
+      "old": "start = page * size",
+      "new": "start = page * size + 1"
+    },
+    {
+      "id": "D7",
+      "behaviour": "B7 round_money half-up",
+      "defect": "rounding truncates instead of half-up",
+      "file": "app.py",
+      "old": "rounding=ROUND_HALF_UP",
+      "new": "rounding=\"ROUND_DOWN\""
+    },
+    {
+      "id": "D8",
+      "behaviour": "B8 can_delete admin only",
+      "defect": "permission: viewer may also delete",
+      "file": "app.py",
+      "old": "return role == \"admin\"",
+      "new": "return role in (\"admin\", \"viewer\")"
+    },
+    {
+      "id": "D9",
+      "behaviour": "B9 token expires at exp",
+      "defect": "expiry boundary: token still valid at exp",
+      "file": "app.py",
+      "old": "return now < exp",
+      "new": "return now <= exp"
+    },
+    {
+      "id": "D10",
+      "behaviour": "B10 sort_names ascending case-insensitive",
+      "defect": "sort descending instead of ascending",
+      "file": "app.py",
+      "old": "return sorted(names, key=str.lower)",
+      "new": "return sorted(names, key=str.lower, reverse=True)"
+    }
+  ]
+}
