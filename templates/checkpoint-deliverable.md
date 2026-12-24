@@ -13,11 +13,13 @@ Check:
 - Evidence paths resolve, relative paths only where the format requires them, no absolute local paths in machine files.
 - Original repo untouched proof included. Limits section present. Marker audit: main agent and subagent conversations show first-use full forms, registered short codes, and phase recaps, cross-checked against artefacts.
 
-Record this gate in the checkpoint bundle before the next phase
-starts (scripts/checkpoint_gate.py record --gate CP-D), with
+Record this gate in the checkpoint bundle before handback
+(scripts/checkpoint_gate.py record --gate CP-D), with
 the reviewer session in sha256:<12 hex> form, evidence files under
 the experiment folder, and every required checklist item:
 numbers_recomputed, human_machine_agree, evidence_paths, original_untouched, limits. The formal verdict is computed from timing,
 reviewer independence, checklist, and evidence hashes; a review
-recorded after the next phase starts is retrospective and formal
-FAIL however sound the content is.
+recorded after handback is retrospective and formal
+FAIL however sound the content is. CP-D has no next phase:
+handback is the deadline, so a FAIL fix round must also finish
+and be re-recorded before handback.
