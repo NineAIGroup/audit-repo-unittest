@@ -1,0 +1,8 @@
+baseline sanity ok (1.0s)
+WARN: M01: equal-size mutant, file byte length unchanged; stale bytecode could mask execution if protections were off
+M01	KILLED	exit=1	0.9s
+WARN: M02: equal-size mutant, file byte length unchanged; stale bytecode could mask execution if protections were off
+M02	SURVIVED	exit=0	0.6s
+M03	KILLED	exit=1	1.2s
+M04	KILLED	exit=1	1.4s
+M05	KILLED	exit=1	1.7s

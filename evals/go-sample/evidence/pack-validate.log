@@ -1,0 +1,3 @@
+validator tool: audit-repo-unittest 1.0.0 schema checkpoint-gate/1.0 git_commit cf6b850215b2f470944bddfbb9cdaa15cc76c515 binary_sha256 4a915cdb4d911d8861c1a701d5cbe60dd561299b6753b9dcea2b9a66596971f9 adapter none
+bundle tool: no checkpoint bundle given
+VALID: 5 passed, 0 skipped, coverage 100.0, mutations killed 4 of 5

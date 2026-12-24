@@ -1,0 +1,13 @@
+=== RUN   TestAdd
+--- PASS: TestAdd (0.00s)
+=== RUN   TestSubtractSameValue
+--- PASS: TestSubtractSameValue (0.00s)
+=== RUN   TestDiscountThreshold
+--- PASS: TestDiscountThreshold (0.00s)
+=== RUN   TestDiscountCap
+--- PASS: TestDiscountCap (0.00s)
+=== RUN   TestEligibleBoundary
+--- PASS: TestEligibleBoundary (0.00s)
+PASS
+coverage: 100.0% of statements
+ok  	example.com/go-sample	0.070s	coverage: 100.0% of statements

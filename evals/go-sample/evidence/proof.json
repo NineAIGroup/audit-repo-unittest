@@ -1,0 +1,22 @@
+{
+  "framework": "Go test (assumed per breakdown: zero-dependency, reproducible; Jest/Vitest not chosen)",
+  "baseline_exit": 0,
+  "tests_passed": 5,
+  "tests_failed": 0,
+  "coverage_pct": 100.0,
+  "mutations": 5,
+  "killed": 4,
+  "survived": 1,
+  "survived_ids": [
+    "M02"
+  ],
+  "kill_rate_pct": 80.0,
+  "rating": "Useful with important gaps",
+  "pack_validate_exit": 0,
+  "recompute": {
+    "baseline_pass_recomputed": 5,
+    "killed_recomputed": 4,
+    "survived_recomputed": 1,
+    "matches_pack": true
+  }
+}

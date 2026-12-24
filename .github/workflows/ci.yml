@@ -50,3 +50,9 @@ jobs:
         with:
           name: self-audit-manifest-py${{ matrix.python-version }}
           path: self-audit-manifest.json
+      - name: Set up Go (NIN-886 A3a proof)
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+      - name: NIN-886 Go framework proof (config-only audit)
+        run: python -m unittest discover -s evals/go-sample -p 'test_go_proof.py' -v

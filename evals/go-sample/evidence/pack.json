@@ -1,0 +1,227 @@
+{
+  "schema_version": "1.0",
+  "generated_at": null,
+  "repo": {
+    "name": "audit-repo-unittest evals/go-sample",
+    "commit": "cf6b850215b2f470944bddfbb9cdaa15cc76c515"
+  },
+  "audit_sequence": 1,
+  "snapshot_kind": "REAUDIT_ORIGINAL",
+  "audit": {
+    "method": "Go test suite audited config-only via mutation_runner.py (NIN-886)",
+    "mutation_set_id": "nin-886-go-5",
+    "thresholds_summary": "provisional kill-rate mapping",
+    "toolkit_name": "audit-repo-unittest"
+  },
+  "verdict": {
+    "label": "Useful with important gaps",
+    "label_app_only": "Useful with important gaps",
+    "label_app_only_basis": "provisional, A9 pending",
+    "score_indicative": {
+      "overall_10": null,
+      "overall_is_official": false,
+      "overall_basis": "not scored: A9 pending",
+      "app_only_10": null,
+      "app_only_is_official": false,
+      "app_only_basis": "not scored: A9 pending"
+    },
+    "verdict_scale_enum": [
+      "No tests",
+      "Decorative",
+      "Weak",
+      "Useful with important gaps",
+      "Strong"
+    ]
+  },
+  "metrics": {
+    "tests_total_defined": 5,
+    "tests_executed": 5,
+    "tests_passed": 5,
+    "tests_failed": 0,
+    "tests_skipped": 0,
+    "pass_rate_pct": 100.0,
+    "pass_rate_of_defined_pct": 100.0,
+    "assertions": null,
+    "assertions_source": "not counted",
+    "baseline_runs": 1,
+    "flaky_runs_observed": 0,
+    "duration_seconds_median": null,
+    "duration_source": "not recorded"
+  },
+  "coverage": {
+    "tool": "go test -cover",
+    "statements_total": null,
+    "statements_missed": null,
+    "coverage_pct": 100.0,
+    "modules": []
+  },
+  "test_quality": {
+    "strengths": [
+      "boundary + cap tests"
+    ],
+    "weaknesses": [
+      "Subtract same-value only"
+    ]
+  },
+  "mutations": {
+    "total_sampled": 5,
+    "killed": 4,
+    "survived": 1,
+    "infra_error": 0,
+    "timeout": 0,
+    "kill_rate_pct": 80.0,
+    "kill_rate_of_sampled_pct": 80.0,
+    "kill_rate_formula": "killed/(killed+survived)",
+    "results": [
+      {
+        "id": "M01",
+        "behaviour": "Add sums",
+        "break_applied": "Add sums",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED",
+        "prototype": {
+          "test_name": null,
+          "green_on_original": null,
+          "red_on_mutant": null,
+          "single_failure": null
+        }
+      },
+      {
+        "id": "M02",
+        "behaviour": "Subtract is a-b not b-a",
+        "break_applied": "Subtract is a-b not b-a",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT",
+        "prototype": {
+          "test_name": null,
+          "green_on_original": null,
+          "red_on_mutant": null,
+          "single_failure": null
+        }
+      },
+      {
+        "id": "M03",
+        "behaviour": "Discount cap 50",
+        "break_applied": "Discount cap 50",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED",
+        "prototype": {
+          "test_name": null,
+          "green_on_original": null,
+          "red_on_mutant": null,
+          "single_failure": null
+        }
+      },
+      {
+        "id": "M04",
+        "behaviour": "Eligible boundary 18 inclusive",
+        "break_applied": "Eligible boundary 18 inclusive",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED",
+        "prototype": {
+          "test_name": null,
+          "green_on_original": null,
+          "red_on_mutant": null,
+          "single_failure": null
+        }
+      },
+      {
+        "id": "M05",
+        "behaviour": "Discount threshold 100 inclusive",
+        "break_applied": "Discount threshold 100 inclusive",
+        "result": "KILLED",
+        "exit_code": 1,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "NOT_APPLICABLE_KILLED",
+        "prototype": {
+          "test_name": null,
+          "green_on_original": null,
+          "red_on_mutant": null,
+          "single_failure": null
+        }
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "title": "Survived mutation M02",
+      "area": "go-sample",
+      "behaviour": "Subtract is a-b not b-a",
+      "source_type": "DOCUMENTED",
+      "risk": "unguarded behaviour",
+      "priority": "P1",
+      "fixture_needed": "none: control sample",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "evals/go-sample/evidence/proof.md",
+          "anchor": null
+        }
+      ],
+      "effect_if_broken": "defect ships undetected",
+      "prototype_test": null,
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    }
+  ],
+  "owner_decisions": [],
+  "suggestions": [],
+  "inventory_summary": {
+    "counting_method": "audit.config.json",
+    "behaviours_total": 5,
+    "behaviours_with_no_test": 1,
+    "areas": []
+  },
+  "history": [],
+  "pstack_skills": {},
+  "openspec": {},
+  "agent_communication": {},
+  "checkpoints": [
+    {
+      "gate": "CP-A",
+      "result": "PENDING",
+      "reviewer_session": null
+    },
+    {
+      "gate": "CP-B",
+      "result": "PENDING",
+      "reviewer_session": null
+    },
+    {
+      "gate": "CP-C",
+      "result": "PENDING",
+      "reviewer_session": null
+    },
+    {
+      "gate": "CP-D",
+      "result": "PENDING",
+      "reviewer_session": null
+    }
+  ],
+  "same_vendor_reviewer_caveat": "proof run, no reviewer gate",
+  "limits": [
+    "A5a audit.yaml adapter (NIN-882) not merged: generic config interface used",
+    "rating mapping provisional (A9 pending)",
+    "toy Go sample, 5 mutations"
+  ],
+  "evidence_index": []
+}
