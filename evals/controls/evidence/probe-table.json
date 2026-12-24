@@ -1,0 +1,90 @@
+{
+  "status": "PENDING_HUMAN_CONFIRMATION",
+  "baseline_exit": {
+    "weak": 0,
+    "strong": 0
+  },
+  "rows": [
+    {
+      "id": "D01",
+      "name": "auth bypass: empty token accepted",
+      "weak_exit": 0,
+      "strong_exit": 1,
+      "weak": "MISSED (suite green)",
+      "strong": "CAUGHT (suite red)"
+    },
+    {
+      "id": "D02",
+      "name": "expired token accepted",
+      "weak_exit": 0,
+      "strong_exit": 1,
+      "weak": "MISSED (suite green)",
+      "strong": "CAUGHT (suite red)"
+    },
+    {
+      "id": "D03",
+      "name": "wrong error code: not-found returns 200",
+      "weak_exit": 0,
+      "strong_exit": 1,
+      "weak": "MISSED (suite green)",
+      "strong": "CAUGHT (suite red)"
+    },
+    {
+      "id": "D04",
+      "name": "silent fallback: unknown currency treated as USD",
+      "weak_exit": 0,
+      "strong_exit": 1,
+      "weak": "MISSED (suite green)",
+      "strong": "CAUGHT (suite red)"
+    },
+    {
+      "id": "D05",
+      "name": "stale cache: invalidate is a no-op",
+      "weak_exit": 0,
+      "strong_exit": 1,
+      "weak": "MISSED (suite green)",
+      "strong": "CAUGHT (suite red)"
+    },
+    {
+      "id": "D06",
+      "name": "missing alias: alias table not consulted",
+      "weak_exit": 0,
+      "strong_exit": 1,
+      "weak": "MISSED (suite green)",
+      "strong": "CAUGHT (suite red)"
+    },
+    {
+      "id": "D07",
+      "name": "discount threshold off by one (> instead of >=)",
+      "weak_exit": 0,
+      "strong_exit": 1,
+      "weak": "MISSED (suite green)",
+      "strong": "CAUGHT (suite red)"
+    },
+    {
+      "id": "D08",
+      "name": "negative quantity accepted",
+      "weak_exit": 0,
+      "strong_exit": 1,
+      "weak": "MISSED (suite green)",
+      "strong": "CAUGHT (suite red)"
+    },
+    {
+      "id": "D09",
+      "name": "role check case-sensitive (ADMIN rejected)",
+      "weak_exit": 0,
+      "strong_exit": 1,
+      "weak": "MISSED (suite green)",
+      "strong": "CAUGHT (suite red)"
+    },
+    {
+      "id": "D10",
+      "name": "division by zero returns 0 silently",
+      "weak_exit": 0,
+      "strong_exit": 1,
+      "weak": "MISSED (suite green)",
+      "strong": "CAUGHT (suite red)"
+    }
+  ],
+  "discriminates": true
+}
