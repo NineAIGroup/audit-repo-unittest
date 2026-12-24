@@ -593,14 +593,27 @@ class CheckpointClaimTest(unittest.TestCase):
 
     def test_scaffold_skeleton_with_formal_claim_fails(self):
         # The skeleton must not launder a formal claim: one
-        # actionable error, not ledger/cross-check noise.
-        with tempfile.TemporaryDirectory() as td:
-            out = self._scaffolded_filled(
-                td, raw_with_formal_claims())
-            errors = report_pack.validate_report_dir(out)
-            self.assertEqual(len(errors), 1, errors)
-            self.assertIn("unsealed scaffold skeleton", errors[0])
-            self.assertIn("checkpoint_gate.py init", errors[0])
+        # actionable error, not ledger/cross-check noise. The
+        # field-presence check applies whatever the formal
+        # verdict (PASS/FAIL/PENDING), and the init guidance
+        # must be the full runnable form: bundle path and
+        # --author-session are both required by the CLI.
+        for verdict in ("PASS", "FAIL", "PENDING"):
+            raw = raw_with_formal_claims()
+            for c in raw["checkpoints"]:
+                c["result"] = c["content_result"] = verdict
+                c["formal_result"] = verdict
+            with tempfile.TemporaryDirectory() as td:
+                out = self._scaffolded_filled(td, raw)
+                errors = report_pack.validate_report_dir(out)
+                self.assertEqual(len(errors), 1, (verdict, errors))
+                self.assertIn("unsealed scaffold skeleton",
+                              errors[0])
+                self.assertIn(
+                    "checkpoint_gate.py init "
+                    "json/checkpoint-bundle.json "
+                    "--author-session sha256:<12 hex> --force",
+                    errors[0])
 
     def test_edited_or_malformed_bundle_not_waved_through(self):
         # Only the pristine skeleton is "no claim". Editing it
