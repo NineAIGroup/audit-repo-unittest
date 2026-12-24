@@ -131,3 +131,14 @@ templates/audit-summary-skeleton.json. Synthetic worked examples
 templates/examples/raw.json + audit-summary.json (split) and
 templates/examples/report.json (legacy). Short reports may still use
 the single-file templates/report-template.md.
+
+## Proof status
+
+Not yet "proven" by the project's own definition (A1 controls
+separate, A2 blind rerun in tolerance, A3 two non-pytest suites
+config-only, A6 negative tests green, every delivery A8-L1
+anchored, last 5 runs zero silent deviation). Point-in-time
+check with evidence links: docs/proven-definition-check.en.md
+(中文：docs/proven-definition-check.zh.md). Accurate description
+until every row is met: POC proven useful on one Python/pytest
+repo; reliability and generality under test.
