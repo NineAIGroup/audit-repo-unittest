@@ -16,8 +16,12 @@ content was sound. This tool makes the gate a structure instead:
   PASS, reviewer session different from the author session, review
   stamped after the gated phase ended and before the next phase
   started (CP-D: before handback), every required checklist item
-  present and passing, every evidence file present with a matching
-  hash, and no recorded deviation. A retrospective review, a
+  present exactly once and passing (duplicate checklist ids are a
+  formal-FAIL reason, never last-wins; unknown checklist ids are
+  rejected as an error by both `record` and `validate`), every
+  evidence file present inside the root (symlinks escaping the
+  root are refused, as in `record`) with a matching hash, and no
+  recorded deviation. A retrospective review, a
   self-review, missing or tampered evidence, or a deviation can
   still be recorded honestly, but the computed formal verdict is
   FAIL, and claiming PASS is a validation error. Content verdict
@@ -46,8 +50,12 @@ Subcommands:
       superseded by a later record for the same gate while the
       next phase has not started (fix round); a PASS is final.
   validate BUNDLE [--root DIR] [--require-complete]
-      Exit 1 lists every error. --require-complete also requires
-      all four formal verdicts to compute to PASS.
+      Exit 1 lists every error. A non-null handback_at that is not
+      ISO-8601 with timezone is a validation error. --require-
+      complete also requires all four formal verdicts to compute
+      to PASS and a valid handback_at stamp: complete means the
+      work has been handed back, so CP-D timing must be provable
+      against that stamp, not merely uncontradicted by its absence.
 
 Stdlib only.
 """
@@ -76,12 +84,21 @@ REQUIRED_CHECKS = {
              "evidence_paths", "original_untouched", "limits"],
 }
 VERDICTS = ("PASS", "FAIL", "PENDING")
-SESSION_RE = re.compile(r"^sha256:[0-9a-f]{12}$")
-SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+# Anchoring is by fullmatch() at every call site, never match()
+# with $: $ also matches just before a trailing newline, so
+# "sha256:aaaaaaaaaaaa\n" would pass as a session id distinct
+# from the author session and fake reviewer independence.
+SESSION_RE = re.compile(r"sha256:[0-9a-f]{12}")
+SHA256_RE = re.compile(r"[0-9a-f]{64}")
 
 
 def _now():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # Microsecond precision: with whole seconds, a phase end, the
+    # review, and the next phase start inside one second all stamp
+    # equal and the review reads as retrospective (reviewed_at >=
+    # next started_at) even when the order was correct.
+    return datetime.now(timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%S.%fZ")
 
 
 def _parse_ts(value):
@@ -148,7 +165,7 @@ def _formal_reasons(data, entry, root):
         reasons.append(f"content verdict is "
                        f"{entry.get('content_verdict')!r}, not PASS")
     reviewer = entry.get("reviewer_session")
-    if not (isinstance(reviewer, str) and SESSION_RE.match(reviewer)):
+    if not (isinstance(reviewer, str) and SESSION_RE.fullmatch(reviewer)):
         reasons.append("reviewer_session missing or not in "
                        "sha256:<12 hex> redacted form")
     elif reviewer == data.get("author_session"):
@@ -180,8 +197,19 @@ def _formal_reasons(data, entry, root):
                 f"retrospective review: reviewed_at is not before "
                 f"next phase {nxt} started_at")
     else:
-        handback = _parse_ts(data.get("handback_at"))
-        if handback is not None and reviewed is not None \
+        # CP-D timing is proven against handback_at. A malformed
+        # non-null stamp proves nothing, so it is a formal-FAIL
+        # reason here and a validation error in validate_bundle;
+        # it must never read as "no deadline". Null (not yet
+        # handed back) is allowed at record time; completeness is
+        # enforced by --require-complete in validate_bundle.
+        handback_raw = data.get("handback_at")
+        handback = _parse_ts(handback_raw)
+        if handback_raw is not None and handback is None:
+            reasons.append("handback_at is malformed (not ISO-8601 "
+                           "with timezone), so CP-D review timing "
+                           "cannot be proven")
+        elif handback is not None and reviewed is not None \
                 and reviewed >= handback:
             reasons.append("retrospective review: reviewed_at is "
                            "not before handback_at")
@@ -190,9 +218,28 @@ def _formal_reasons(data, entry, root):
         reasons.append("checklist is empty")
         checklist = []
     by_id = {}
+    required = REQUIRED_CHECKS.get(gate, [])
     for item in checklist:
-        if isinstance(item, dict) and isinstance(item.get("id"), str):
-            by_id[item["id"]] = item.get("status")
+        if not (isinstance(item, dict)
+                and isinstance(item.get("id"), str)):
+            reasons.append("checklist item is not an object with "
+                           "a string id")
+            continue
+        cid = item["id"]
+        if cid in by_id:
+            # Never last-wins: safety=fail followed by safety=pass
+            # must not compute to formal PASS.
+            reasons.append(f"duplicate checklist item id: {cid} "
+                           "(each required id exactly once)")
+            continue
+        by_id[cid] = item.get("status")
+        if cid not in required:
+            # Unknown ids are rejected, not ignored: record
+            # refuses them and validate reports an error (see
+            # validate_bundle), so an extra failing item cannot
+            # hide beside the required ones.
+            reasons.append(f"unknown checklist item id: {cid} "
+                           f"(not a required {gate} check)")
     for req in REQUIRED_CHECKS.get(gate, []):
         if req not in by_id:
             reasons.append(f"required checklist item missing: {req}")
@@ -214,11 +261,22 @@ def _formal_reasons(data, entry, root):
             reasons.append(f"evidence path must be relative and stay "
                            f"inside the root: {rel!r}")
             continue
-        if not (isinstance(digest, str) and SHA256_RE.match(digest)):
+        if not (isinstance(digest, str) and SHA256_RE.fullmatch(digest)):
             reasons.append(f"evidence {rel}: sha256 missing or "
                            "malformed")
             continue
-        target = Path(root) / rel
+        # Resolve before trusting the path, as record does: a
+        # symlink (or symlinked directory) inside the root that
+        # points outside it is an escape, even with a hash that
+        # matches the outside file.
+        resolved_root = Path(root).resolve()
+        target = (resolved_root / rel).resolve()
+        try:
+            target.relative_to(resolved_root)
+        except ValueError:
+            reasons.append(f"evidence path escapes the root "
+                           f"(symlink?): {rel}")
+            continue
         if not target.is_file():
             reasons.append(f"evidence file missing: {rel}")
         elif _sha256(target) != digest:
@@ -241,9 +299,13 @@ def validate_bundle(data, root, require_complete=False):
         errors.append(f"schema_version must be {SCHEMA_VERSION!r}, "
                       f"got {data.get('schema_version')!r}")
     author = data.get("author_session")
-    if not (isinstance(author, str) and SESSION_RE.match(author)):
+    if not (isinstance(author, str) and SESSION_RE.fullmatch(author)):
         errors.append("author_session missing or not in "
                       "sha256:<12 hex> redacted form")
+    handback_raw = data.get("handback_at")
+    if handback_raw is not None and _parse_ts(handback_raw) is None:
+        errors.append("handback_at is not ISO-8601 with timezone: "
+                      f"{handback_raw!r}")
     phases = data.get("phases")
     if not isinstance(phases, dict):
         errors.append("phases must be an object")
@@ -285,6 +347,21 @@ def validate_bundle(data, root, require_complete=False):
         gate = entry.get("gate")
         if gate not in GATES:
             continue
+        # Unknown checklist ids are a validation error, not
+        # silently ignored extra items (record refuses them too).
+        # Duplicate ids stay a formal-FAIL reason via
+        # _formal_reasons, so an honest formal FAIL still
+        # validates; an unknown id is outside the schema.
+        checklist = entry.get("checklist")
+        if isinstance(checklist, list):
+            for item in checklist:
+                if isinstance(item, dict) \
+                        and isinstance(item.get("id"), str) \
+                        and item["id"] not in REQUIRED_CHECKS[gate]:
+                    errors.append(
+                        f"{gate}: unknown checklist item id: "
+                        f"{item['id']} (not a required {gate} "
+                        "check)")
         content = entry.get("content_verdict")
         claimed = entry.get("formal_verdict")
         if content not in VERDICTS:
@@ -323,11 +400,21 @@ def validate_bundle(data, root, require_complete=False):
                 errors.append(f"{gate}: formal verdict computes to "
                               f"{computed.get(gate)}, "
                               "--require-complete needs PASS")
+        # Complete means handed back: without a valid handback_at
+        # stamp there is no deadline CP-D was proven against, so
+        # a null/absent stamp fails --require-complete even if
+        # every gate computes PASS. (A malformed stamp already
+        # errored above and fails CP-D formally.)
+        if handback_raw is None:
+            errors.append("handback_at is null/absent, "
+                          "--require-complete needs a valid "
+                          "handback_at stamp (complete means "
+                          "handed back)")
     return errors, computed
 
 
 def cmd_init(args):
-    if not SESSION_RE.match(args.author_session or ""):
+    if not SESSION_RE.fullmatch(args.author_session or ""):
         print("ERROR: --author-session must be sha256:<12 hex>")
         return 1
     if Path(args.bundle).exists() and not args.force:
@@ -406,6 +493,7 @@ def cmd_record(args):
         evidence.append({"path": rel.as_posix(),
                          "sha256": _sha256(target)})
     checklist = []
+    seen_ids = set()
     for raw in args.check or []:
         if "=" not in raw:
             print(f"ERROR: --check wants ID=pass|fail, got {raw!r}")
@@ -414,6 +502,17 @@ def cmd_record(args):
         if status not in ("pass", "fail"):
             print(f"ERROR: --check {cid}: status must be pass|fail")
             return 1
+        if cid in seen_ids:
+            print(f"ERROR: duplicate --check id: {cid} (each "
+                  "required id exactly once; duplicates are "
+                  "rejected, never last-wins)")
+            return 1
+        if cid not in REQUIRED_CHECKS[args.gate]:
+            print(f"ERROR: unknown --check id: {cid} (not a "
+                  f"required {args.gate} check; unknown ids are "
+                  "rejected)")
+            return 1
+        seen_ids.add(cid)
         checklist.append({"id": cid, "status": status})
     entry.update({
         "content_verdict": args.content_verdict,

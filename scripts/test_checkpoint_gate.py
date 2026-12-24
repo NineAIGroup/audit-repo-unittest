@@ -182,6 +182,121 @@ class ValidateBundleTest(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(computed["CP-A"], "FAIL")
 
+    # --- NIN-867 must-fix 1: session regex anchoring ---
+    def test_reviewer_session_trailing_newline_is_not_independent(
+            self):
+        # author + "\n" must not read as a different, valid
+        # reviewer session (the $ trailing-newline bypass).
+        self.data["checkpoints"][0]["reviewer_session"] = \
+            AUTHOR + "\n"
+        errors, computed = self.errors()
+        self.assertEqual(computed["CP-A"], "FAIL")
+        self.assertTrue(any("reviewer_session" in e
+                            for e in errors), errors)
+
+    def test_author_session_trailing_newline_fails_validate(self):
+        self.data["author_session"] = AUTHOR + "\n"
+        errors, _ = self.errors()
+        self.assertTrue(any("author_session" in e for e in errors),
+                        errors)
+
+    def test_evidence_sha256_trailing_newline_is_malformed(self):
+        self.data["checkpoints"][0]["evidence"][0]["sha256"] += "\n"
+        errors, computed = self.errors()
+        self.assertEqual(computed["CP-A"], "FAIL")
+        self.assertTrue(any("sha256 missing or malformed" in e
+                            for e in errors), errors)
+
+    # --- NIN-867 must-fix 2: duplicate / unknown checklist ids ---
+    def test_duplicate_checklist_id_fail_then_pass_is_formal_fail(
+            self):
+        self.data["checkpoints"][0]["checklist"] = [
+            {"id": "requirement_coverage", "status": "pass"},
+            {"id": "safety", "status": "fail"},
+            {"id": "safety", "status": "pass"},
+            {"id": "gate_placement", "status": "pass"},
+            {"id": "fallbacks", "status": "pass"},
+        ]
+        errors, computed = self.errors()
+        self.assertEqual(computed["CP-A"], "FAIL")
+        self.assertTrue(any("duplicate checklist item id: safety"
+                            in e for e in errors), errors)
+        # Honest formal FAIL claim validates (duplicate is a
+        # formal-FAIL reason, not a schema error).
+        self.data["checkpoints"][0]["formal_verdict"] = "FAIL"
+        errors, computed = self.errors()
+        self.assertEqual(errors, [])
+        self.assertEqual(computed["CP-A"], "FAIL")
+
+    def test_unknown_checklist_id_is_rejected(self):
+        self.data["checkpoints"][0]["checklist"].append(
+            {"id": "unknown_extra", "status": "fail"})
+        errors, computed = self.errors()
+        self.assertEqual(computed["CP-A"], "FAIL")
+        self.assertTrue(any("unknown checklist item id" in e
+                            for e in errors), errors)
+        # Unknown ids are an error even with an honest FAIL claim.
+        self.data["checkpoints"][0]["formal_verdict"] = "FAIL"
+        errors, _ = self.errors()
+        self.assertTrue(any("unknown checklist item id" in e
+                            for e in errors), errors)
+
+    # --- NIN-867 must-fix 3: CP-D handback_at enforcement ---
+    def test_cp_d_reviewed_at_or_after_handback_fails(self):
+        for reviewed in ("2026-01-01T08:00:00Z",
+                         "2026-01-01T09:00:00Z"):
+            data = copy.deepcopy(self.data)
+            data["checkpoints"][3]["reviewed_at"] = reviewed
+            errors, computed = self.errors(
+                data, require_complete=True)
+            self.assertEqual(computed["CP-D"], "FAIL", reviewed)
+            self.assertTrue(any("handback" in e for e in errors),
+                            errors)
+
+    def test_cp_d_reviewed_before_handback_passes(self):
+        # Fixture: CP-D reviewed 07:30, handback 08:00.
+        errors, computed = self.errors(require_complete=True)
+        self.assertEqual(errors, [])
+        self.assertEqual(computed["CP-D"], "PASS")
+
+    def test_malformed_handback_at_is_validation_error(self):
+        for bad in ("garbage", 123, "2026-01-01T08:00:00"):
+            data = copy.deepcopy(self.data)
+            data["handback_at"] = bad
+            data["checkpoints"][3]["reviewed_at"] = \
+                "2026-01-01T09:00:00Z"
+            errors, computed = self.errors(
+                data, require_complete=True)
+            self.assertEqual(computed["CP-D"], "FAIL", bad)
+            self.assertTrue(any("handback_at" in e
+                                for e in errors), (bad, errors))
+
+    def test_null_handback_at_fails_require_complete(self):
+        self.data["handback_at"] = None
+        # Without --require-complete the gates still compute PASS
+        # (not yet handed back is a legitimate in-progress state).
+        errors, computed = self.errors()
+        self.assertEqual(errors, [])
+        self.assertEqual(computed["CP-D"], "PASS")
+        errors, _ = self.errors(require_complete=True)
+        self.assertTrue(any("handback_at" in e and
+                            "require-complete" in e
+                            for e in errors), errors)
+
+    def test_evidence_symlink_escaping_root_fails(self):
+        with tempfile.TemporaryDirectory() as outside:
+            secret = Path(outside) / "outside.txt"
+            secret.write_text("evidence for CP-A\n")
+            link = self.root / "cp-a-evidence.txt"
+            link.unlink()
+            link.symlink_to(secret)
+            # Hash in the bundle matches the outside file; the
+            # escape itself must fail the gate.
+            errors, computed = self.errors()
+            self.assertEqual(computed["CP-A"], "FAIL")
+            self.assertTrue(any("escapes the root" in e
+                                for e in errors), errors)
+
     def test_malformed_bundle_errors_not_crash(self):
         for bad in (None, [], {"checkpoints": "x"},
                     {"schema_version": 1, "phases": [],
@@ -191,6 +306,77 @@ class ValidateBundleTest(unittest.TestCase):
 
 
 class CliFlowTest(unittest.TestCase):
+    def _bundle_with_plan(self, root):
+        bundle = root / "bundle.json"
+        self.assertEqual(cg.main(
+            ["init", str(bundle), "--author-session", AUTHOR]), 0)
+        self.assertEqual(cg.main(
+            ["phase", str(bundle), "plan", "--start"]), 0)
+        self.assertEqual(cg.main(
+            ["phase", str(bundle), "plan", "--end"]), 0)
+        ev = root / "plan.md"
+        ev.write_text("plan\n")
+        return bundle, ev
+
+    def _record_args(self, bundle, ev, reviewer=REVIEWER,
+                     checks=None):
+        args = ["record", str(bundle), "--gate", "CP-A",
+                "--content-verdict", "PASS",
+                "--reviewer-session", reviewer,
+                "--evidence", str(ev)]
+        for cid, status in (checks if checks is not None else
+                            [(c, "pass") for c in
+                             cg.REQUIRED_CHECKS["CP-A"]]):
+            args += ["--check", f"{cid}={status}"]
+        return args
+
+    def test_init_author_session_trailing_newline_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            bundle = Path(td) / "bundle.json"
+            self.assertEqual(cg.main(
+                ["init", str(bundle), "--author-session",
+                 AUTHOR + "\n"]), 1)
+            self.assertFalse(bundle.exists())
+
+    def test_record_reviewer_trailing_newline_not_independent(self):
+        with tempfile.TemporaryDirectory() as td:
+            bundle, ev = self._bundle_with_plan(Path(td))
+            self.assertEqual(cg.main(self._record_args(
+                bundle, ev, reviewer=AUTHOR + "\n")), 1)
+            data = json.loads(bundle.read_text())
+            self.assertEqual(
+                data["checkpoints"][0]["formal_verdict"], "FAIL")
+
+    def test_record_duplicate_check_id_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            bundle, ev = self._bundle_with_plan(Path(td))
+            checks = [("requirement_coverage", "pass"),
+                      ("safety", "fail"), ("safety", "pass"),
+                      ("gate_placement", "pass"),
+                      ("fallbacks", "pass")]
+            before = bundle.read_text()
+            self.assertEqual(cg.main(self._record_args(
+                bundle, ev, checks=checks)), 1)
+            self.assertEqual(bundle.read_text(), before)
+
+    def test_record_unknown_check_id_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            bundle, ev = self._bundle_with_plan(Path(td))
+            checks = [(c, "pass")
+                      for c in cg.REQUIRED_CHECKS["CP-A"]]
+            checks.append(("unknown_extra", "fail"))
+            before = bundle.read_text()
+            self.assertEqual(cg.main(self._record_args(
+                bundle, ev, checks=checks)), 1)
+            self.assertEqual(bundle.read_text(), before)
+
+    def test_now_has_microsecond_precision(self):
+        stamp = cg._now()
+        self.assertRegex(
+            stamp, r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}"
+                   r"\.\d{6}Z$")
+        self.assertIsNotNone(cg._parse_ts(stamp))
+
     def test_init_phase_record_validate_round_trip(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
