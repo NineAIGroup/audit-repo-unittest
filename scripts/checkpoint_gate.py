@@ -56,6 +56,29 @@ Subcommands:
       to PASS and a valid handback_at stamp: complete means the
       work has been handed back, so CP-D timing must be provable
       against that stamp, not merely uncontradicted by its absence.
+  advance BUNDLE --to {plan,setup,core,deliverable}
+      Start a phase only when the gate before it computes to
+      formal PASS (plan needs no gate). Refuses, exit 1, when the
+      gate is PENDING, FAIL, retrospective, or skipped, so the
+      next phase cannot be stamped into existence past a failed
+      checkpoint. `phase --start` enforces the same rule.
+  handback BUNDLE
+      Stamp handback time. CP-D must already be recorded; after
+      handback no gate record can be added or superseded.
+
+Every mutating command appends to a hash-chained ledger inside the
+bundle. Each entry carries a digest of the bundle state (schema
+version, audit id, author, phases, checkpoints, handback) after the
+mutation, chained to the previous entry. Validation recomputes the
+chain and requires the last entry to match the current state, so
+editing a stamp, verdict, or evidence hash after the fact breaks
+validation instead of quietly rewriting history. Mutating commands
+also verify the existing ledger before sealing a new entry, so a
+hand-edited state cannot be laundered by the next normal command.
+A FAIL or deviation entry is never converted to PASS; superseding
+it appends a new entry — unless the ledger itself is rewritten or
+rolled back, which a local hash chain cannot detect (the wholesale
+fabrication limit above).
 
 Stdlib only.
 """
@@ -143,6 +166,7 @@ def new_bundle(author_session, audit_id=None):
              "deviation": None}
             for g in GATES
         ],
+        "ledger": [],
     }
 
 
@@ -150,6 +174,83 @@ def _gate_entry(data, gate):
     for entry in data.get("checkpoints", []):
         if isinstance(entry, dict) and entry.get("gate") == gate:
             return entry
+    return None
+
+
+def _state_digest(data):
+    state = {k: data.get(k) for k in
+             ("schema_version", "audit_id", "author_session",
+              "handback_at", "phases", "checkpoints")}
+    canonical = json.dumps(state, sort_keys=True,
+                           separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def seal_ledger(data, action, detail):
+    """Append a hash-chained ledger entry for the current state."""
+    ledger = data.setdefault("ledger", [])
+    prev = ledger[-1]["hash"] if ledger else "0" * 64
+    entry = {"seq": len(ledger) + 1, "ts": _now(), "action": action,
+             "detail": detail, "state_digest": _state_digest(data),
+             "prev_hash": prev}
+    canonical = json.dumps(entry, sort_keys=True,
+                           separators=(",", ":"))
+    entry["hash"] = hashlib.sha256(canonical.encode()).hexdigest()
+    ledger.append(entry)
+    return entry
+
+
+def _ledger_errors(data):
+    ledger = data.get("ledger")
+    if not isinstance(ledger, list) or not ledger:
+        return ["ledger missing or empty; bundle state is unsealed"]
+    errors = []
+    prev = "0" * 64
+    for i, entry in enumerate(ledger, start=1):
+        if not isinstance(entry, dict):
+            errors.append(f"ledger entry {i} is not an object")
+            continue
+        if entry.get("seq") != i:
+            errors.append(f"ledger entry {i}: seq is "
+                          f"{entry.get('seq')!r}")
+        if entry.get("prev_hash") != prev:
+            errors.append(f"ledger entry {i}: prev_hash does not "
+                          "chain to the previous entry")
+        body = {k: entry.get(k) for k in
+                ("seq", "ts", "action", "detail", "state_digest",
+                 "prev_hash")}
+        canonical = json.dumps(body, sort_keys=True,
+                               separators=(",", ":"))
+        if entry.get("hash") != hashlib.sha256(
+                canonical.encode()).hexdigest():
+            errors.append(f"ledger entry {i}: hash mismatch "
+                          "(entry edited after sealing)")
+        prev = entry.get("hash")
+    last = ledger[-1]
+    if isinstance(last, dict) \
+            and last.get("state_digest") != _state_digest(data):
+        errors.append("bundle state does not match the last ledger "
+                      "entry (stamps, verdicts, or evidence edited "
+                      "after sealing)")
+    return errors
+
+
+def _mutation_blocker(data):
+    """Why a mutating command must refuse this bundle, or None.
+
+    The existing ledger must verify before any state changes, or a
+    hand-edited bundle would be resealed by the next normal command
+    and the edit laundered into a valid chain. Ledger only, not the
+    full bundle: an honest mid-flow FAIL or PENDING gate is legal
+    state to mutate from, and full validation would false-block it.
+    """
+    if not isinstance(data, dict):
+        return "bundle top level must be a JSON object"
+    errors = _ledger_errors(data)
+    if errors:
+        return ("existing ledger does not verify; refusing to "
+                "mutate (a hand-edited bundle is not resealed): "
+                + "; ".join(errors))
     return None
 
 
@@ -394,6 +495,7 @@ def validate_bundle(data, root, require_complete=False):
                 f"{gate}: formal_verdict claimed {claimed} but "
                 f"recomputes to {computed[gate]}: "
                 + "; ".join(reasons or ["all formal conditions met"]))
+    errors += _ledger_errors(data)
     if require_complete:
         for gate in GATES:
             if computed.get(gate) != "PASS":
@@ -422,20 +524,48 @@ def cmd_init(args):
               f"{args.bundle}")
         return 1
     Path(args.bundle).parent.mkdir(parents=True, exist_ok=True)
-    _save_bundle(args.bundle,
-                 new_bundle(args.author_session, args.audit_id))
+    data = new_bundle(args.author_session, args.audit_id)
+    seal_ledger(data, "init", args.audit_id or "")
+    _save_bundle(args.bundle, data)
     print(f"initialised {args.bundle}: CP-A..CP-D PENDING")
     return 0
 
 
+GATE_BEFORE_PHASE = {"plan": None, "setup": "CP-A", "core": "CP-B",
+                     "deliverable": "CP-C"}
+
+
+def _start_blocker(data, phase_name, root):
+    """Why phase_name may not start yet, or None if it may."""
+    gate = GATE_BEFORE_PHASE[phase_name]
+    if gate is None:
+        return None
+    errors, computed = validate_bundle(data, root)
+    if computed.get(gate) != "PASS":
+        return (f"{gate} formal verdict computes to "
+                f"{computed.get(gate)}; phase {phase_name} cannot "
+                "start until the gate passes at phase time")
+    if errors:
+        return "bundle does not validate: " + "; ".join(errors)
+    return None
+
+
 def cmd_phase(args):
+    root = Path(args.bundle).resolve().parent
     try:
         data = _load_bundle(args.bundle)
     except (OSError, ValueError) as exc:
         print(f"ERROR: cannot read bundle: {exc}")
         return 1
-    phase = data.setdefault("phases", {}).setdefault(
-        args.phase, {"started_at": None, "ended_at": None})
+    blocker = _mutation_blocker(data)
+    if blocker:
+        print(f"ERROR: {blocker}")
+        return 1
+    if not isinstance(data.get("phases"), dict) \
+            or not isinstance(data["phases"].get(args.phase), dict):
+        print(f"ERROR: phases.{args.phase} missing or not an object")
+        return 1
+    phase = data["phases"][args.phase]
     field = "started_at" if args.start else "ended_at"
     if phase.get(field):
         print(f"ERROR: phases.{args.phase}.{field} already stamped "
@@ -444,7 +574,14 @@ def cmd_phase(args):
     if args.end and not phase.get("started_at"):
         print(f"ERROR: phases.{args.phase} has no started_at stamp")
         return 1
+    if args.start:
+        blocker = _start_blocker(data, args.phase, root)
+        if blocker:
+            print(f"ERROR: {blocker}")
+            return 1
     phase[field] = _now()
+    seal_ledger(data, "phase_start" if args.start else "phase_end",
+                args.phase)
     _save_bundle(args.bundle, data)
     print(f"phases.{args.phase}.{field} = {phase[field]}")
     return 0
@@ -458,9 +595,17 @@ def cmd_record(args):
     except (OSError, ValueError) as exc:
         print(f"ERROR: cannot read bundle: {exc}")
         return 1
+    blocker = _mutation_blocker(data)
+    if blocker:
+        print(f"ERROR: {blocker}")
+        return 1
     entry = _gate_entry(data, args.gate)
     if entry is None:
         print(f"ERROR: no checkpoint entry for {args.gate}")
+        return 1
+    if data.get("handback_at"):
+        print("ERROR: bundle already handed back; gate records are "
+              "closed")
         return 1
     if entry.get("formal_verdict") == "PASS":
         print(f"ERROR: {args.gate} already formal PASS; a passed "
@@ -524,12 +669,71 @@ def cmd_record(args):
     })
     reasons = _formal_reasons(data, entry, root)
     entry["formal_verdict"] = "PASS" if not reasons else "FAIL"
+    seal_ledger(data, "record",
+                f"{args.gate}:{entry['formal_verdict']}")
     _save_bundle(args.bundle, data)
     print(f"{args.gate}: content {args.content_verdict}, formal "
           f"{entry['formal_verdict']}"
           + ("" if not reasons else ": " + "; ".join(reasons)))
     return 0 if entry["formal_verdict"] == "PASS" \
         or args.content_verdict == "FAIL" else 1
+
+
+def cmd_advance(args):
+    root = Path(args.bundle).resolve().parent
+    try:
+        data = _load_bundle(args.bundle)
+    except (OSError, ValueError) as exc:
+        print(f"ERROR: cannot read bundle: {exc}")
+        return 1
+    blocker = _mutation_blocker(data)
+    if blocker:
+        print(f"ERROR: {blocker}")
+        return 1
+    if not isinstance(data.get("phases"), dict) \
+            or not isinstance(data["phases"].get(args.to), dict):
+        print(f"ERROR: phases.{args.to} missing or not an object")
+        return 1
+    phase = data["phases"][args.to]
+    if phase.get("started_at"):
+        print(f"ERROR: phases.{args.to} already started "
+              f"{phase['started_at']}")
+        return 1
+    blocker = _start_blocker(data, args.to, root)
+    if blocker:
+        print(f"ERROR: advance refused: {blocker}")
+        return 1
+    phase["started_at"] = _now()
+    seal_ledger(data, "advance", args.to)
+    _save_bundle(args.bundle, data)
+    print(f"advanced to {args.to} at {phase['started_at']}")
+    return 0
+
+
+def cmd_handback(args):
+    try:
+        data = _load_bundle(args.bundle)
+    except (OSError, ValueError) as exc:
+        print(f"ERROR: cannot read bundle: {exc}")
+        return 1
+    blocker = _mutation_blocker(data)
+    if blocker:
+        print(f"ERROR: {blocker}")
+        return 1
+    if data.get("handback_at"):
+        print(f"ERROR: already handed back {data['handback_at']}")
+        return 1
+    entry = _gate_entry(data, "CP-D")
+    if entry is None or entry.get("content_verdict") == "PENDING":
+        print("ERROR: CP-D not recorded yet; handback needs a "
+              "deliverable gate record, PASS or honest FAIL")
+        return 1
+    data["handback_at"] = _now()
+    seal_ledger(data, "handback", entry.get("formal_verdict") or "")
+    _save_bundle(args.bundle, data)
+    print(f"handback_at = {data['handback_at']} "
+          f"(CP-D formal {entry.get('formal_verdict')})")
+    return 0
 
 
 def cmd_validate(args):
@@ -586,6 +790,13 @@ def main(argv=None):
     p.add_argument("--root", default=None)
     p.add_argument("--require-complete", action="store_true")
     p.set_defaults(func=cmd_validate)
+    p = sub.add_parser("advance")
+    p.add_argument("bundle")
+    p.add_argument("--to", required=True, choices=PHASES)
+    p.set_defaults(func=cmd_advance)
+    p = sub.add_parser("handback")
+    p.add_argument("bundle")
+    p.set_defaults(func=cmd_handback)
     args = parser.parse_args(argv)
     return args.func(args)
 

@@ -52,6 +52,7 @@ def passing_bundle(root):
                           for cid in cg.REQUIRED_CHECKS[gate]],
             "deviation": None,
         })
+    cg.seal_ledger(data, "import", "test-fixture")
     return data
 
 
@@ -114,6 +115,7 @@ class ValidateBundleTest(unittest.TestCase):
                         errors)
         # Claiming the honest formal FAIL validates clean.
         self.data["checkpoints"][2]["formal_verdict"] = "FAIL"
+        cg.seal_ledger(self.data, "import", "honest-fail")
         errors, computed = self.errors()
         self.assertEqual(errors, [])
         self.assertEqual(computed["CP-C"], "FAIL")
@@ -178,6 +180,7 @@ class ValidateBundleTest(unittest.TestCase):
         entry["content_verdict"] = "FAIL"
         entry["formal_verdict"] = "FAIL"
         entry["checklist"][0]["status"] = "fail"
+        cg.seal_ledger(self.data, "import", "content-fail")
         errors, computed = self.errors()
         self.assertEqual(errors, [])
         self.assertEqual(computed["CP-A"], "FAIL")
@@ -224,6 +227,7 @@ class ValidateBundleTest(unittest.TestCase):
         # Honest formal FAIL claim validates (duplicate is a
         # formal-FAIL reason, not a schema error).
         self.data["checkpoints"][0]["formal_verdict"] = "FAIL"
+        cg.seal_ledger(self.data, "import", "honest-fail")
         errors, computed = self.errors()
         self.assertEqual(errors, [])
         self.assertEqual(computed["CP-A"], "FAIL")
@@ -273,6 +277,7 @@ class ValidateBundleTest(unittest.TestCase):
 
     def test_null_handback_at_fails_require_complete(self):
         self.data["handback_at"] = None
+        cg.seal_ledger(self.data, "import", "pre-handback")
         # Without --require-complete the gates still compute PASS
         # (not yet handed back is a legitimate in-progress state).
         errors, computed = self.errors()
@@ -303,6 +308,184 @@ class ValidateBundleTest(unittest.TestCase):
                      "checkpoints": [1, None]}):
             errors, _ = cg.validate_bundle(bad, self.root)
             self.assertTrue(errors, bad)
+
+
+class LedgerTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.data = passing_bundle(self.root)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_edited_stamp_breaks_ledger(self):
+        self.data["phases"]["plan"]["ended_at"] = \
+            "2026-01-01T00:30:00Z"
+        errors, _ = cg.validate_bundle(self.data, self.root)
+        self.assertTrue(any("ledger" in e for e in errors), errors)
+
+    def test_edited_ledger_entry_breaks_chain(self):
+        self.data["ledger"][0]["detail"] = "forged"
+        errors, _ = cg.validate_bundle(self.data, self.root)
+        self.assertTrue(any("ledger entry 1" in e for e in errors),
+                        errors)
+
+    def test_unsealed_bundle_fails(self):
+        self.data["ledger"] = []
+        errors, _ = cg.validate_bundle(self.data, self.root)
+        self.assertTrue(any("unsealed" in e for e in errors),
+                        errors)
+
+    def test_edited_audit_id_breaks_ledger(self):
+        # audit_id is inside the state digest: reattributing the
+        # bundle to another audit breaks validation.
+        self.data["audit_id"] = "another-audit"
+        errors, _ = cg.validate_bundle(self.data, self.root)
+        self.assertTrue(any("ledger" in e for e in errors), errors)
+
+    def test_edited_schema_version_breaks_ledger(self):
+        self.data["schema_version"] = "checkpoint-gate/9.9"
+        self.assertTrue(cg._ledger_errors(self.data))
+
+
+class LedgerMutationPrecheckTest(unittest.TestCase):
+    """Mutating commands verify the existing ledger before sealing,
+    so a hand-edited FAIL cannot be laundered by a normal command."""
+
+    def _record_args(self, bundle, gate, reviewer, ev):
+        args = ["record", str(bundle), "--gate", gate,
+                "--content-verdict", "PASS",
+                "--reviewer-session", reviewer,
+                "--evidence", str(ev)]
+        for cid in cg.REQUIRED_CHECKS[gate]:
+            args += ["--check", f"{cid}=pass"]
+        return args
+
+    def _tampered_fail_bundle(self, root):
+        """CP-A formal FAIL sealed, then hand-edited to PASS."""
+        bundle = root / "bundle.json"
+        ev = root / "plan.md"
+        ev.write_text("plan\n")
+        cg.main(["init", str(bundle), "--author-session", AUTHOR,
+                 "--audit-id", "test-audit"])
+        cg.main(["phase", str(bundle), "plan", "--start"])
+        cg.main(["phase", str(bundle), "plan", "--end"])
+        rc = cg.main(self._record_args(bundle, "CP-A", AUTHOR, ev))
+        self.assertEqual(rc, 1)  # self-review formal FAIL
+        data = json.loads(bundle.read_text())
+        data["checkpoints"][0]["reviewer_session"] = REVIEWER
+        data["checkpoints"][0]["formal_verdict"] = "PASS"
+        bundle.write_text(json.dumps(data, indent=2) + "\n")
+        self.assertEqual(cg.main(["validate", str(bundle)]), 1)
+        return bundle, ev
+
+    def test_record_other_gate_does_not_launder_tamper(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bundle, ev = self._tampered_fail_bundle(root)
+            before = bundle.read_bytes()
+            rc = cg.main(self._record_args(bundle, "CP-B",
+                                           REVIEWER, ev))
+            self.assertEqual(rc, 1)
+            self.assertEqual(bundle.read_bytes(), before)
+            self.assertEqual(cg.main(["validate", str(bundle)]), 1)
+
+    def test_phase_end_does_not_launder_tamper(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bundle = root / "bundle.json"
+            cg.main(["init", str(bundle),
+                     "--author-session", AUTHOR])
+            cg.main(["phase", str(bundle), "plan", "--start"])
+            data = json.loads(bundle.read_text())
+            data["author_session"] = REVIEWER
+            bundle.write_text(json.dumps(data, indent=2) + "\n")
+            before = bundle.read_bytes()
+            self.assertEqual(cg.main(
+                ["phase", str(bundle), "plan", "--end"]), 1)
+            self.assertEqual(bundle.read_bytes(), before)
+
+    def test_phase_start_and_advance_plan_reject_tamper(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bundle = root / "bundle.json"
+            cg.main(["init", str(bundle),
+                     "--author-session", AUTHOR,
+                     "--audit-id", "test-audit"])
+            data = json.loads(bundle.read_text())
+            data["audit_id"] = "another-audit"
+            bundle.write_text(json.dumps(data, indent=2) + "\n")
+            before = bundle.read_bytes()
+            self.assertEqual(cg.main(
+                ["phase", str(bundle), "plan", "--start"]), 1)
+            self.assertEqual(cg.main(
+                ["advance", str(bundle), "--to", "plan"]), 1)
+            self.assertEqual(bundle.read_bytes(), before)
+
+    def test_handback_does_not_launder_tamper(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            data = passing_bundle(root)
+            data["handback_at"] = None
+            cg.seal_ledger(data, "import", "pre-handback")
+            data["checkpoints"][0]["reviewer_session"] = AUTHOR
+            bundle = root / "bundle.json"
+            bundle.write_text(json.dumps(data, indent=2) + "\n")
+            before = bundle.read_bytes()
+            self.assertEqual(cg.main(["handback", str(bundle)]), 1)
+            self.assertEqual(bundle.read_bytes(), before)
+
+    def test_malformed_ledger_rejected_cleanly(self):
+        variants = [
+            "x",
+            ["x"],
+            [{"seq": 1, "ts": "t", "action": "init", "detail": "",
+              "state_digest": "0" * 64, "prev_hash": "0" * 64}],
+            [],
+            None,
+        ]
+        for bad in variants:
+            with tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                bundle = root / "bundle.json"
+                ev = root / "plan.md"
+                ev.write_text("plan\n")
+                cg.main(["init", str(bundle),
+                         "--author-session", AUTHOR])
+                data = json.loads(bundle.read_text())
+                data["ledger"] = bad
+                bundle.write_text(json.dumps(data, indent=2) + "\n")
+                before = bundle.read_bytes()
+                commands = [
+                    ["advance", str(bundle), "--to", "plan"],
+                    ["phase", str(bundle), "plan", "--start"],
+                    ["handback", str(bundle)],
+                    self._record_args(bundle, "CP-A", REVIEWER, ev),
+                ]
+                for argv in commands:
+                    with self.subTest(ledger=bad, argv=argv[:2]):
+                        self.assertEqual(cg.main(argv), 1)
+                        self.assertEqual(bundle.read_bytes(), before)
+
+    def test_honest_pending_and_fail_still_mutate(self):
+        # Ledger-only pre-check: PENDING gates and an honest formal
+        # FAIL (fix round) are legal state to mutate from.
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bundle = root / "bundle.json"
+            ev = root / "plan.md"
+            ev.write_text("plan\n")
+            cg.main(["init", str(bundle),
+                     "--author-session", AUTHOR])
+            self.assertEqual(cg.main(
+                ["advance", str(bundle), "--to", "plan"]), 0)
+            cg.main(["phase", str(bundle), "plan", "--end"])
+            self.assertEqual(cg.main(self._record_args(
+                bundle, "CP-A", AUTHOR, ev)), 1)  # honest FAIL
+            self.assertEqual(cg.main(self._record_args(
+                bundle, "CP-A", REVIEWER, ev)), 0)  # fix round
+            self.assertEqual(cg.main(["validate", str(bundle)]), 0)
 
 
 class CliFlowTest(unittest.TestCase):
@@ -430,6 +613,69 @@ class CliFlowTest(unittest.TestCase):
                              "FAIL")
             self.assertEqual(data["checkpoints"][0]["content_verdict"],
                              "PASS")
+
+
+class AdvanceTest(unittest.TestCase):
+    def _bundle_at_cp_a(self, root, reviewer=REVIEWER):
+        bundle = root / "bundle.json"
+        cg.main(["init", str(bundle), "--author-session", AUTHOR])
+        cg.main(["phase", str(bundle), "plan", "--start"])
+        cg.main(["phase", str(bundle), "plan", "--end"])
+        ev = root / "plan.md"
+        ev.write_text("plan\n")
+        args = ["record", str(bundle), "--gate", "CP-A",
+                "--content-verdict", "PASS",
+                "--reviewer-session", reviewer,
+                "--evidence", str(ev)]
+        for cid in cg.REQUIRED_CHECKS["CP-A"]:
+            args += ["--check", f"{cid}=pass"]
+        return bundle, cg.main(args)
+
+    def test_advance_blocked_while_gate_pending(self):
+        with tempfile.TemporaryDirectory() as td:
+            bundle = Path(td) / "bundle.json"
+            cg.main(["init", str(bundle),
+                     "--author-session", AUTHOR])
+            self.assertEqual(cg.main(
+                ["advance", str(bundle), "--to", "setup"]), 1)
+            self.assertEqual(cg.main(
+                ["phase", str(bundle), "setup", "--start"]), 1)
+            data = json.loads(bundle.read_text())
+            self.assertIsNone(
+                data["phases"]["setup"]["started_at"])
+
+    def test_advance_blocked_after_formal_fail_then_allowed(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bundle, rc = self._bundle_at_cp_a(root, reviewer=AUTHOR)
+            self.assertEqual(rc, 1)  # self-review formal FAIL
+            self.assertEqual(cg.main(
+                ["advance", str(bundle), "--to", "setup"]), 1)
+            # Fix round: independent reviewer supersedes the FAIL
+            # while setup has not started; ledger keeps both.
+            ev = root / "plan.md"
+            args = ["record", str(bundle), "--gate", "CP-A",
+                    "--content-verdict", "PASS",
+                    "--reviewer-session", REVIEWER,
+                    "--evidence", str(ev)]
+            for cid in cg.REQUIRED_CHECKS["CP-A"]:
+                args += ["--check", f"{cid}=pass"]
+            self.assertEqual(cg.main(args), 0)
+            self.assertEqual(cg.main(
+                ["advance", str(bundle), "--to", "setup"]), 0)
+            data = json.loads(bundle.read_text())
+            actions = [(e["action"], e["detail"])
+                       for e in data["ledger"]]
+            self.assertIn(("record", "CP-A:FAIL"), actions)
+            self.assertIn(("record", "CP-A:PASS"), actions)
+            self.assertEqual(cg.main(["validate", str(bundle)]), 0)
+
+    def test_handback_requires_cp_d_and_closes_records(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bundle, rc = self._bundle_at_cp_a(root)
+            self.assertEqual(rc, 0)
+            self.assertEqual(cg.main(["handback", str(bundle)]), 1)
 
 
 if __name__ == "__main__":
