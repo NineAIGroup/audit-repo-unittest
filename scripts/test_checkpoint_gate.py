@@ -3,8 +3,10 @@
 
 Run: python3 -m unittest scripts/test_checkpoint_gate.py
 """
+import contextlib
 import copy
 import hashlib
+import io
 import json
 import sys
 import tempfile
@@ -308,6 +310,183 @@ class ValidateBundleTest(unittest.TestCase):
                      "checkpoints": [1, None]}):
             errors, _ = cg.validate_bundle(bad, self.root)
             self.assertTrue(errors, bad)
+
+
+class ToolIdentityTest(unittest.TestCase):
+    """NIN-877 A7: tool identity pinned into every bundle."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.data = passing_bundle(self.root)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def detailed(self, data=None, **kw):
+        return cg.validate_bundle_detailed(
+            data or self.data, self.root, **kw)
+
+    def reseal(self, data):
+        data["ledger"] = []
+        cg.seal_ledger(data, "import", "test-fixture")
+        return data
+
+    def test_new_bundle_records_complete_identity(self):
+        tool = cg.new_bundle(AUTHOR, "t")["tool"]
+        self.assertEqual(tool["name"], cg.TOOL_NAME)
+        self.assertEqual(tool["version"], cg.TOOL_VERSION)
+        self.assertEqual(tool["schema_version"], cg.SCHEMA_VERSION)
+        self.assertRegex(tool["binary_sha256"], r"^[0-9a-f]{64}$")
+        self.assertNotEqual(tool["binary_sha256"],
+                            cg.PLACEHOLDER_SHA256)
+        self.assertEqual(tool["source_files"],
+                         list(cg.TOOL_SOURCE_FILES))
+        # No adapter layer yet: nulls with a stated reason.
+        self.assertIsNone(tool["adapter"]["name"])
+        self.assertIsNone(tool["adapter"]["version"])
+        self.assertTrue(tool["adapter"]["reason"])
+        # Commit is a real 40-hex or null with a reason.
+        if tool["git_commit"] is None:
+            self.assertTrue(tool["git_commit_reason"])
+        else:
+            self.assertRegex(tool["git_commit"], r"^[0-9a-f]{40}$")
+
+    def test_source_hash_changes_with_one_gate_line(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "scripts").mkdir()
+            gate = root / "scripts" / "checkpoint_gate.py"
+            gate.write_text("def gate():\n    return 'PASS'\n")
+            (root / "scripts" / "report_pack.py").write_text(
+                "# pack\n")
+            before = cg._source_tree_sha256(root)
+            self.assertEqual(before, cg._source_tree_sha256(root))
+            gate.write_text("def gate():\n    return 'FAIL'\n")
+            self.assertNotEqual(before,
+                                cg._source_tree_sha256(root))
+            # Identity over a non-git copy: commit unknown+reason.
+            identity = cg.tool_identity(root)
+            self.assertIsNone(identity["git_commit"])
+            self.assertIn("not a git checkout",
+                          identity["git_commit_reason"])
+            self.assertEqual(identity["binary_sha256"],
+                             cg._source_tree_sha256(root))
+
+    def test_validate_cli_prints_both_identities(self):
+        bundle = self.root / "bundle.json"
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(cg.main(
+                ["init", str(bundle), "--author-session", AUTHOR]),
+                0)
+            self.assertEqual(cg.main(["validate", str(bundle)]), 0)
+        text = out.getvalue()
+        self.assertIn("validator tool: audit-repo-unittest", text)
+        self.assertIn("bundle tool: audit-repo-unittest", text)
+        self.assertIn("binary_sha256", text)
+        self.assertIn("VALID:", text)
+
+    def test_major_tool_version_mismatch_refuses(self):
+        self.data["tool"]["version"] = "2.0.0"
+        self.reseal(self.data)
+        errors, _computed, _warnings = self.detailed()
+        self.assertTrue(any("tool major version mismatch" in e
+                            and "major-2 validator" in e
+                            for e in errors), errors)
+
+    def test_major_schema_version_mismatch_refuses(self):
+        self.data["schema_version"] = "checkpoint-gate/2.0"
+        self.data["tool"]["schema_version"] = "checkpoint-gate/2.0"
+        self.reseal(self.data)
+        errors, _computed, _warnings = self.detailed()
+        self.assertTrue(any("schema major version mismatch" in e
+                            for e in errors), errors)
+
+    def test_minor_version_difference_warns_not_fails(self):
+        self.data["tool"]["version"] = "1.1.0"
+        self.reseal(self.data)
+        errors, computed, warnings = self.detailed(
+            require_complete=True)
+        self.assertEqual(errors, [])
+        self.assertEqual(computed, {g: "PASS" for g in cg.GATES})
+        self.assertTrue(any("same major" in w for w in warnings),
+                        warnings)
+
+    def test_legacy_bundle_without_identity_validates(self):
+        # Sealed before A7: no tool key at seal time, so the
+        # ledger digest has no identity component.
+        del self.data["tool"]
+        self.reseal(self.data)
+        errors, computed, warnings = self.detailed(
+            require_complete=True)
+        self.assertEqual(errors, [])
+        self.assertEqual(computed, {g: "PASS" for g in cg.GATES})
+        self.assertTrue(any("LEGACY" in w for w in warnings),
+                        warnings)
+        bundle = self.root / "legacy.json"
+        bundle.write_text(json.dumps(self.data, indent=2) + "\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(cg.main(["validate", str(bundle)]), 0)
+        self.assertIn("LEGACY", out.getvalue())
+
+    def test_tampered_git_commit_breaks_ledger(self):
+        self.data["tool"]["git_commit"] = "f" * 40
+        errors, _computed, _warnings = self.detailed()
+        self.assertTrue(any("ledger" in e for e in errors), errors)
+
+    def test_tampered_binary_sha256_breaks_ledger(self):
+        digest = self.data["tool"]["binary_sha256"]
+        self.data["tool"]["binary_sha256"] = (
+            "0" if digest[0] != "0" else "1") + digest[1:]
+        errors, _computed, _warnings = self.detailed()
+        self.assertTrue(any("ledger" in e for e in errors), errors)
+
+    def test_stripped_identity_is_not_legacy(self):
+        # Deleting the identity after sealing breaks the ledger;
+        # it must not downgrade to the legacy warning path.
+        del self.data["tool"]
+        errors, _computed, warnings = self.detailed()
+        self.assertTrue(any("ledger" in e for e in errors), errors)
+        self.assertFalse(any("LEGACY" in w for w in warnings),
+                         warnings)
+
+    def test_malformed_identity_is_error_not_legacy(self):
+        for bad in (None, "x", {"name": "audit-repo-unittest"}):
+            data = copy.deepcopy(self.data)
+            data["tool"] = bad
+            self.reseal(data)
+            errors, _c, warnings = self.detailed(data)
+            self.assertTrue(errors, bad)
+            self.assertFalse(any("LEGACY" in w for w in warnings),
+                             (bad, warnings))
+
+    def test_malformed_binary_sha256_rejected(self):
+        self.data["tool"]["binary_sha256"] = "not-a-hash"
+        self.reseal(self.data)
+        errors, _c, _w = self.detailed()
+        self.assertTrue(any("binary_sha256" in e for e in errors),
+                        errors)
+
+    def test_placeholder_identity_beside_formal_pass_refused(self):
+        self.data["tool"] = cg.skeleton_tool_identity()
+        self.reseal(self.data)
+        errors, _c, warnings = self.detailed()
+        self.assertTrue(any("placeholder" in e for e in errors),
+                        errors)
+        self.assertTrue(any("placeholder" in w for w in warnings),
+                        warnings)
+
+    def test_different_source_hash_warns_not_fails(self):
+        # A bundle from another tool build (resealed here only to
+        # isolate the check): provenance warning, still valid.
+        self.data["tool"]["binary_sha256"] = "a" * 64
+        self.reseal(self.data)
+        errors, _c, warnings = self.detailed(require_complete=True)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("different tool build" in w
+                            for w in warnings), warnings)
 
 
 class LedgerTest(unittest.TestCase):

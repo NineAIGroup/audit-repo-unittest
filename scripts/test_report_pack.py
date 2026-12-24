@@ -637,8 +637,8 @@ class CheckpointClaimTest(unittest.TestCase):
         # pin the shipped template to it so the two cannot drift.
         self.assertEqual(
             json.loads(CHECKPOINT_SKELETON.read_text()),
-            checkpoint_gate.new_bundle("sha256:000000000000",
-                                       "example-audit"))
+            checkpoint_gate.skeleton_bundle("sha256:000000000000",
+                                            "example-audit"))
 
 
 class CheckpointMustFixTest(unittest.TestCase):

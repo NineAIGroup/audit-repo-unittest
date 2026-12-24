@@ -177,6 +177,20 @@ unsealed skeleton bundle scaffold writes is no formal claim at
 all: initialise a real bundle with checkpoint_gate.py init
 before recording gates.
 
+Every new bundle also pins the creating tool's identity under
+`tool` (name, version, git commit or null with a reason, a
+source-tree sha256 over scripts/checkpoint_gate.py and
+scripts/report_pack.py, adapter name+version or nulls with a
+reason while there is no adapter layer, and the schema version),
+sealed inside the ledger digest. `validate` prints the
+validator's identity beside the bundle's recorded identity,
+refuses a major tool/schema version mismatch with an actionable
+error, and warns on a minor difference or a different tool
+build. A legacy bundle with no `tool` block still validates
+with a clear LEGACY warning; editing or stripping the identity
+after sealing breaks the ledger instead of downgrading to
+legacy.
+
 
 ## Phase 1. Explore: premise, inventory, risk map
 

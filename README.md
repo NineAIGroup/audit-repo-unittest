@@ -111,7 +111,12 @@ until the preceding gate computes to formal PASS, and report
 validation refuses a formal PASS claim without a valid bundle.
 Retrospective review stays content-honest and formal FAIL. A
 legacy result-only PASS is an unverified historical record, not
-a formal gate PASS. See AGENT.md, Checkpoint gates.
+a formal gate PASS. Each new bundle pins the creating tool's
+identity (name, version, git commit, source-tree sha256,
+adapter, schema version) inside its ledger digest; validate
+prints validator and bundle identities, refuses a major
+version mismatch, and warns clearly on a legacy bundle with no
+identity. See AGENT.md, Checkpoint gates.
 
 Legacy single-file deliverables (mds/ + json/report.json) still
 validate and pack: omit --summary/--readme when packing, or validate
