@@ -50,3 +50,5 @@ jobs:
         with:
           name: self-audit-manifest-py${{ matrix.python-version }}
           path: self-audit-manifest.json
+      - name: NIN-888 controls probe (weak/strong discrimination)
+        run: python -m unittest discover -s evals/controls -p 'test_controls.py' -v
