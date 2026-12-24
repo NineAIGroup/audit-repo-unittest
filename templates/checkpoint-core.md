@@ -12,3 +12,12 @@ Check:
 - Kill mechanisms read from failure logs, not from summaries alone. Broad kills need a stated cause.
 - Thresholds row predates mutation artefacts by log timestamps and by any prior gate that verified an empty logs folder.
 - Revert proof: sandbox sources match the pre-run manifest outside declared exclusions.
+
+Record this gate in the checkpoint bundle before the next phase
+starts (scripts/checkpoint_gate.py record --gate CP-C), with
+the reviewer session in sha256:<12 hex> form, evidence files under
+the experiment folder, and every required checklist item:
+baseline_recomputed, mutations_recomputed, prototype_red_green, revert_proof. The formal verdict is computed from timing,
+reviewer independence, checklist, and evidence hashes; a review
+recorded after the next phase starts is retrospective and formal
+FAIL however sound the content is.
