@@ -1,0 +1,7 @@
+id	behaviour	mutation	result	exit	seconds	command	failing_tests
+M1	B1 slugify joins with '-'	join with '_' instead	KILLED	1	0.1	python3 run_checks.py	
+M2	B2 slugify strips internal punctuation	internal commas kept in slug	SURVIVED	0	0.1	python3 run_checks.py	
+M3	B3 clamp upper bound	clamp ignores hi bound	KILLED	1	0.1	python3 run_checks.py	
+M4	B4 parse_port upper bound 65535	port bound raised to 99999	KILLED	1	0.1	python3 run_checks.py	
+M5	B5 initials uppercased	initials lowercased	KILLED	1	0.1	python3 run_checks.py	
+M6	B1 slugify lowercases	slugify does not lowercase	KILLED	1	0.1	python3 run_checks.py	
