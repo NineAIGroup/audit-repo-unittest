@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""Tests for checkpoint_gate.py.
+
+Run: python3 -m unittest scripts/test_checkpoint_gate.py
+"""
+import copy
+import hashlib
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import checkpoint_gate as cg
+
+AUTHOR = "sha256:aaaaaaaaaaaa"
+REVIEWER = "sha256:bbbbbbbbbbbb"
+
+
+def passing_bundle(root):
+    """A bundle whose four gates all compute to formal PASS."""
+    data = cg.new_bundle(AUTHOR, "test-audit")
+    times = {
+        "plan": ("2026-01-01T00:00:00Z", "2026-01-01T01:00:00Z"),
+        "setup": ("2026-01-01T02:00:00Z", "2026-01-01T03:00:00Z"),
+        "core": ("2026-01-01T04:00:00Z", "2026-01-01T05:00:00Z"),
+        "deliverable": ("2026-01-01T06:00:00Z",
+                        "2026-01-01T07:00:00Z"),
+    }
+    reviewed = {"CP-A": "2026-01-01T01:30:00Z",
+                "CP-B": "2026-01-01T03:30:00Z",
+                "CP-C": "2026-01-01T05:30:00Z",
+                "CP-D": "2026-01-01T07:30:00Z"}
+    for phase, (started, ended) in times.items():
+        data["phases"][phase] = {"started_at": started,
+                                 "ended_at": ended}
+    data["handback_at"] = "2026-01-01T08:00:00Z"
+    for entry in data["checkpoints"]:
+        gate = entry["gate"]
+        ev = Path(root) / f"{gate.lower()}-evidence.txt"
+        ev.write_text(f"evidence for {gate}\n")
+        entry.update({
+            "content_verdict": "PASS",
+            "formal_verdict": "PASS",
+            "reviewer_session": REVIEWER,
+            "reviewed_at": reviewed[gate],
+            "evidence": [{"path": ev.name,
+                          "sha256": hashlib.sha256(
+                              ev.read_bytes()).hexdigest()}],
+            "checklist": [{"id": cid, "status": "pass"}
+                          for cid in cg.REQUIRED_CHECKS[gate]],
+            "deviation": None,
+        })
+    return data
+
+
+class ValidateBundleTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.data = passing_bundle(self.root)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def errors(self, data=None, **kw):
+        return cg.validate_bundle(data or self.data, self.root, **kw)
+
+    def test_all_gates_pass_and_require_complete(self):
+        errors, computed = self.errors(require_complete=True)
+        self.assertEqual(errors, [])
+        self.assertEqual(computed, {g: "PASS" for g in cg.GATES})
+
+    def test_missing_evidence_file_fails(self):
+        (self.root / "cp-b-evidence.txt").unlink()
+        errors, computed = self.errors()
+        self.assertEqual(computed["CP-B"], "FAIL")
+        self.assertTrue(any("evidence file missing" in e
+                            for e in errors), errors)
+
+    def test_empty_evidence_list_fails(self):
+        self.data["checkpoints"][0]["evidence"] = []
+        errors, computed = self.errors()
+        self.assertEqual(computed["CP-A"], "FAIL")
+        self.assertTrue(any("evidence list is empty" in e
+                            for e in errors), errors)
+
+    def test_tampered_evidence_hash_fails(self):
+        (self.root / "cp-c-evidence.txt").write_text("tampered\n")
+        errors, computed = self.errors()
+        self.assertEqual(computed["CP-C"], "FAIL")
+        self.assertTrue(any("hash mismatch" in e for e in errors),
+                        errors)
+
+    def test_self_review_fails(self):
+        self.data["checkpoints"][0]["reviewer_session"] = AUTHOR
+        errors, computed = self.errors()
+        self.assertEqual(computed["CP-A"], "FAIL")
+        self.assertTrue(any("self-review" in e for e in errors),
+                        errors)
+
+    def test_retrospective_review_fails_formal_keeps_content(self):
+        # CP-C reviewed after deliverable phase already started:
+        # content PASS stays, formal computes FAIL, claiming PASS
+        # is an error. This is the NIN-858 shape.
+        self.data["checkpoints"][2]["reviewed_at"] = \
+            "2026-01-01T06:30:00Z"
+        errors, computed = self.errors()
+        self.assertEqual(computed["CP-C"], "FAIL")
+        self.assertEqual(
+            self.data["checkpoints"][2]["content_verdict"], "PASS")
+        self.assertTrue(any("retrospective" in e for e in errors),
+                        errors)
+        # Claiming the honest formal FAIL validates clean.
+        self.data["checkpoints"][2]["formal_verdict"] = "FAIL"
+        errors, computed = self.errors()
+        self.assertEqual(errors, [])
+        self.assertEqual(computed["CP-C"], "FAIL")
+
+    def test_deviation_claimed_as_pass_fails(self):
+        self.data["checkpoints"][3]["deviation"] = \
+            "reviewed after handback fixes"
+        errors, computed = self.errors()
+        self.assertEqual(computed["CP-D"], "FAIL")
+        self.assertTrue(any("deviation" in e for e in errors),
+                        errors)
+
+    def test_missing_required_checklist_item_fails(self):
+        entry = self.data["checkpoints"][1]
+        entry["checklist"] = [c for c in entry["checklist"]
+                              if c["id"] != "manifests"]
+        errors, computed = self.errors()
+        self.assertEqual(computed["CP-B"], "FAIL")
+        self.assertTrue(any("manifests" in e for e in errors),
+                        errors)
+
+    def test_failing_checklist_item_fails(self):
+        self.data["checkpoints"][0]["checklist"][0]["status"] = \
+            "fail"
+        errors, computed = self.errors()
+        self.assertEqual(computed["CP-A"], "FAIL")
+
+    def test_skipped_gate_pending_but_next_phase_started(self):
+        entry = self.data["checkpoints"][0]
+        entry.update({"content_verdict": "PENDING",
+                      "formal_verdict": "PENDING",
+                      "reviewer_session": None, "reviewed_at": None,
+                      "evidence": [], "checklist": []})
+        errors, computed = self.errors()
+        self.assertEqual(computed["CP-A"], "FAIL")
+        self.assertTrue(any("gate skipped" in e for e in errors),
+                        errors)
+
+    def test_out_of_order_checkpoints_fail(self):
+        self.data["checkpoints"] = list(
+            reversed(self.data["checkpoints"]))
+        errors, _ = self.errors()
+        self.assertTrue(any("in order" in e for e in errors),
+                        errors)
+
+    def test_review_before_phase_end_fails(self):
+        self.data["checkpoints"][0]["reviewed_at"] = \
+            "2026-01-01T00:30:00Z"
+        errors, computed = self.errors()
+        self.assertEqual(computed["CP-A"], "FAIL")
+        self.assertTrue(any("before the gated phase ended" in e
+                            for e in errors), errors)
+
+    def test_absolute_evidence_path_fails(self):
+        self.data["checkpoints"][0]["evidence"][0]["path"] = \
+            "/etc/hosts"
+        errors, computed = self.errors()
+        self.assertEqual(computed["CP-A"], "FAIL")
+
+    def test_content_fail_formal_fail_validates(self):
+        entry = self.data["checkpoints"][0]
+        entry["content_verdict"] = "FAIL"
+        entry["formal_verdict"] = "FAIL"
+        entry["checklist"][0]["status"] = "fail"
+        errors, computed = self.errors()
+        self.assertEqual(errors, [])
+        self.assertEqual(computed["CP-A"], "FAIL")
+
+    def test_malformed_bundle_errors_not_crash(self):
+        for bad in (None, [], {"checkpoints": "x"},
+                    {"schema_version": 1, "phases": [],
+                     "checkpoints": [1, None]}):
+            errors, _ = cg.validate_bundle(bad, self.root)
+            self.assertTrue(errors, bad)
+
+
+class CliFlowTest(unittest.TestCase):
+    def test_init_phase_record_validate_round_trip(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bundle = root / "bundle.json"
+            self.assertEqual(cg.main(
+                ["init", str(bundle), "--author-session", AUTHOR]), 0)
+            self.assertEqual(cg.main(
+                ["phase", str(bundle), "plan", "--start"]), 0)
+            self.assertEqual(cg.main(
+                ["phase", str(bundle), "plan", "--end"]), 0)
+            # Stamps are not rewritten.
+            self.assertEqual(cg.main(
+                ["phase", str(bundle), "plan", "--end"]), 1)
+            ev = root / "plan.md"
+            ev.write_text("plan\n")
+            args = ["record", str(bundle), "--gate", "CP-A",
+                    "--content-verdict", "PASS",
+                    "--reviewer-session", REVIEWER,
+                    "--evidence", str(ev)]
+            for cid in cg.REQUIRED_CHECKS["CP-A"]:
+                args += ["--check", f"{cid}=pass"]
+            self.assertEqual(cg.main(args), 0)
+            data = json.loads(bundle.read_text())
+            self.assertEqual(data["checkpoints"][0]["formal_verdict"],
+                             "PASS")
+            # A passed gate is final.
+            self.assertEqual(cg.main(args), 1)
+            self.assertEqual(cg.main(["validate", str(bundle)]), 0)
+            self.assertEqual(cg.main(
+                ["validate", str(bundle), "--require-complete"]), 1)
+
+    def test_record_self_review_computes_formal_fail(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bundle = root / "bundle.json"
+            cg.main(["init", str(bundle),
+                     "--author-session", AUTHOR])
+            cg.main(["phase", str(bundle), "plan", "--start"])
+            cg.main(["phase", str(bundle), "plan", "--end"])
+            ev = root / "plan.md"
+            ev.write_text("plan\n")
+            args = ["record", str(bundle), "--gate", "CP-A",
+                    "--content-verdict", "PASS",
+                    "--reviewer-session", AUTHOR,
+                    "--evidence", str(ev)]
+            for cid in cg.REQUIRED_CHECKS["CP-A"]:
+                args += ["--check", f"{cid}=pass"]
+            self.assertEqual(cg.main(args), 1)
+            data = json.loads(bundle.read_text())
+            self.assertEqual(data["checkpoints"][0]["formal_verdict"],
+                             "FAIL")
+            self.assertEqual(data["checkpoints"][0]["content_verdict"],
+                             "PASS")
+
+
+if __name__ == "__main__":
+    unittest.main()
