@@ -227,6 +227,7 @@ class ValidateBundleTest(unittest.TestCase):
         # Honest formal FAIL claim validates (duplicate is a
         # formal-FAIL reason, not a schema error).
         self.data["checkpoints"][0]["formal_verdict"] = "FAIL"
+        cg.seal_ledger(self.data, "import", "honest-fail")
         errors, computed = self.errors()
         self.assertEqual(errors, [])
         self.assertEqual(computed["CP-A"], "FAIL")
@@ -276,6 +277,7 @@ class ValidateBundleTest(unittest.TestCase):
 
     def test_null_handback_at_fails_require_complete(self):
         self.data["handback_at"] = None
+        cg.seal_ledger(self.data, "import", "pre-handback")
         # Without --require-complete the gates still compute PASS
         # (not yet handed back is a legitimate in-progress state).
         errors, computed = self.errors()
