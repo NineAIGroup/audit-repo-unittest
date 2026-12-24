@@ -239,7 +239,40 @@
   "checkpoints": [
     {
       "gate": "CP-A",
-      "result": "PASS",
+      "result": "PENDING",
+      "content_result": "PENDING",
+      "formal_result": "PENDING",
+      "deviation": null,
+      "reviewer_session": null,
+      "date": null,
+      "note": null
+    },
+    {
+      "gate": "CP-B",
+      "result": "PENDING",
+      "content_result": "PENDING",
+      "formal_result": "PENDING",
+      "deviation": null,
+      "reviewer_session": null,
+      "date": null,
+      "note": null
+    },
+    {
+      "gate": "CP-C",
+      "result": "PENDING",
+      "content_result": "PENDING",
+      "formal_result": "PENDING",
+      "deviation": null,
+      "reviewer_session": null,
+      "date": null,
+      "note": null
+    },
+    {
+      "gate": "CP-D",
+      "result": "PENDING",
+      "content_result": "PENDING",
+      "formal_result": "PENDING",
+      "deviation": null,
       "reviewer_session": null,
       "date": null,
       "note": null

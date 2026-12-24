@@ -36,6 +36,8 @@ Schema version: `audit-summary/1.0`. TODO score model id and status (provisional
 
 Raw schema version `1.0`: full metrics, coverage modules, per-mutation results, findings with fixture fields, history, checkpoints, limits, evidence index, and an optional `revision` object when this deliverable revises an earlier report format. Coverage percent is tool-reported in raw schema 1.0.
 
+Checkpoint claims: `checkpoints[]` entries may carry `content_result`, `formal_result`, and `deviation` beside the legacy `result` (which must equal `formal_result`). A formal PASS claim is only valid backed by `json/checkpoint-bundle.json`, revalidated against its evidence. Legacy checkpoints carrying only `result: PASS` are unverified historical records with no evidence bundle behind them; consumers must not treat a legacy result-only PASS as a formal gate PASS.
+
 ## Dashboard ingestion
 
 The `dashboard` object contains scalar values only: numbers as numbers, booleans as booleans, enums as strings, no nulls, no nested objects or arrays. Ingest it as one document per audit, keyed by repo + snapshot_kind + audit_sequence.
