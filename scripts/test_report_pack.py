@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Tests for report_pack.py. Run: python3 -m unittest scripts/test_report_pack.py"""
+import contextlib
 import copy
+import io
 import json
 import math
 import sys
@@ -565,6 +567,307 @@ class CheckpointClaimTest(unittest.TestCase):
             self.assertTrue(any("retrospective" in e
                                 or "recomputes to" in e
                                 for e in errors), errors)
+
+
+class CheckpointMustFixTest(unittest.TestCase):
+    """NIN-868: schema fields, evidence guard, enforcement."""
+
+    def _pack_with_bundle(self, td, mutate=None, evidence_root=True,
+                          bundle_in_json=False):
+        src = Path(td) / "src"
+        self.assertEqual(report_pack.scaffold(src), [])
+        raw = Path(td) / "raw.json"
+        raw.write_text(json.dumps(raw_with_formal_claims()))
+        ev_root = Path(td) / "evidence-root"
+        ev_root.mkdir(parents=True)
+        data = gate_bundle(ev_root)
+        if mutate:
+            mutate(data, ev_root)
+        if bundle_in_json:
+            (ev_root / "json").mkdir()
+            bundle_file = ev_root / "json" / "checkpoint-bundle.json"
+        else:
+            bundle_file = Path(td) / "bundle.json"
+        bundle_file.write_text(json.dumps(data))
+        packed = Path(td) / "packed"
+        errors = report_pack.pack(
+            src / "mds", raw, packed, force=True,
+            summary_file=EXAMPLE_SUMMARY,
+            readme_file=src / "README.md",
+            checkpoint_bundle=bundle_file,
+            checkpoint_evidence_root=ev_root if evidence_root
+            else None)
+        return packed, errors
+
+    def test_schema_checkpoint_fields_match_skeleton(self):
+        schema = json.loads(
+            (TOOLKIT / "templates" / "report.schema.json")
+            .read_text())
+        checkpoint = schema["$defs"]["checkpoint"]
+        history = schema["$defs"]["history_row"]
+        for field in ("content_result", "formal_result",
+                      "deviation"):
+            self.assertIn(field, checkpoint["properties"])
+            self.assertNotIn(field, history["properties"])
+        # Null handling aligns with validate_report: content/formal
+        # reject null, deviation may be null.
+        for field in ("content_result", "formal_result"):
+            self.assertNotIn(
+                None, checkpoint["properties"][field]["enum"])
+        self.assertIn(
+            "null", checkpoint["properties"]["deviation"]["type"])
+        self.assertNotIn(None, checkpoint["properties"]["gate"]
+                         ["enum"])
+        # Skeleton and example checkpoints conform to the def:
+        # no unknown keys, enum/type-valid values.
+        skeleton = json.loads(SKELETON.read_text())
+        for entry in skeleton["checkpoints"] \
+                + load_raw()["checkpoints"] \
+                + load_example()["checkpoints"]:
+            self.assertLessEqual(set(entry),
+                                 set(checkpoint["properties"]))
+            for field, spec in checkpoint["properties"].items():
+                if field not in entry:
+                    continue
+                if "enum" in spec:
+                    self.assertIn(entry[field], spec["enum"],
+                                  (field, entry))
+        for entry in skeleton["history"]:
+            self.assertLessEqual(set(entry),
+                                 set(history["properties"]))
+
+    def test_unknown_duplicate_and_missing_gates_fail(self):
+        d = raw_with_formal_claims()
+        d["checkpoints"][0]["gate"] = "CP-Z"
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("gate invalid" in e for e in errors),
+                        errors)
+        d = raw_with_formal_claims()
+        d["checkpoints"].append(dict(d["checkpoints"][0]))
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("more than once" in e for e in errors),
+                        errors)
+        d = raw_with_formal_claims()
+        d["checkpoints"] = d["checkpoints"][:1]
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("CP-B" in e and "exactly once" in e
+                            for e in errors), errors)
+        d = raw_with_formal_claims()
+        d["checkpoints"][0]["content_result"] = None
+        errors = report_pack.validate_report(d)
+        self.assertTrue(any("content_result invalid" in e
+                            for e in errors), errors)
+
+    def test_legacy_result_only_pass_still_validates(self):
+        # Legacy PASS is an unverified historical record (docs),
+        # not a formal claim: no bundle or completeness demand.
+        d = load_raw()
+        d["checkpoints"] = d["checkpoints"][:1]
+        self.assertEqual(report_pack.validate_report(d), [])
+
+    def test_pack_evidence_overwrite_refused(self):
+        for rel in ("json/raw.json", "./json/raw.json",
+                    "JSON/RAW.JSON", "README.md", "mds/toc.md",
+                    "json/checkpoint-bundle.json", "mds"):
+            with tempfile.TemporaryDirectory() as td:
+                def mutate(data, ev_root, rel=rel):
+                    data["checkpoints"][0]["evidence"][0][
+                        "path"] = rel
+                    target = ev_root / rel
+                    if not target.suffix:
+                        target = target / "placeholder.txt"
+                        data["checkpoints"][0]["evidence"][0][
+                            "path"] = rel + "/placeholder.txt" \
+                            if rel != "mds" else rel
+                    target.parent.mkdir(parents=True,
+                                        exist_ok=True)
+                    target.write_text("overwrite attempt\n")
+                packed, errors = self._pack_with_bundle(
+                    td, mutate=mutate)
+                self.assertTrue(
+                    any("collides with a deliverable" in e
+                        for e in errors), (rel, errors))
+                self.assertFalse(packed.exists(), rel)
+
+    def test_pack_evidence_duplicate_traversal_missing(self):
+        with tempfile.TemporaryDirectory() as td:
+            def dup(data, ev_root):
+                data["checkpoints"][1]["evidence"][0]["path"] = \
+                    "cp-a-evidence.txt"
+            _, errors = self._pack_with_bundle(td, mutate=dup)
+            self.assertTrue(any("more than once" in e
+                                for e in errors), errors)
+        with tempfile.TemporaryDirectory() as td:
+            def traversal(data, ev_root):
+                data["checkpoints"][0]["evidence"][0]["path"] = \
+                    "../outside.txt"
+            _, errors = self._pack_with_bundle(td,
+                                               mutate=traversal)
+            self.assertTrue(any("stay inside" in e
+                                for e in errors), errors)
+        with tempfile.TemporaryDirectory() as td:
+            def missing(data, ev_root):
+                data["checkpoints"][0]["evidence"][0]["path"] = \
+                    "no-such-evidence.txt"
+            packed, errors = self._pack_with_bundle(
+                td, mutate=missing)
+            self.assertTrue(any("evidence file missing" in e
+                                for e in errors), errors)
+            self.assertFalse(packed.exists())
+
+    def test_pack_evidence_symlink_escape_refused(self):
+        with tempfile.TemporaryDirectory() as td:
+            outside = Path(td) / "outside.txt"
+            outside.write_text("secret\n")
+
+            def mutate(data, ev_root):
+                link = ev_root / "cp-a-evidence.txt"
+                link.unlink()
+                link.symlink_to(outside)
+            packed, errors = self._pack_with_bundle(td,
+                                                    mutate=mutate)
+            self.assertTrue(any("outside the evidence root" in e
+                                for e in errors), errors)
+            self.assertFalse(packed.exists())
+
+    def test_malformed_bundle_errors_not_crashes(self):
+        for bad in ("[]", '"x"', '{"checkpoints": {}}'):
+            with tempfile.TemporaryDirectory() as td:
+                src = Path(td) / "src"
+                self.assertEqual(report_pack.scaffold(src), [])
+                raw = Path(td) / "raw.json"
+                raw.write_text(json.dumps(
+                    raw_with_formal_claims()))
+                bundle_file = Path(td) / "bundle.json"
+                bundle_file.write_text(bad)
+                packed = Path(td) / "packed"
+                errors = report_pack.pack(
+                    src / "mds", raw, packed, force=True,
+                    summary_file=EXAMPLE_SUMMARY,
+                    readme_file=src / "README.md",
+                    checkpoint_bundle=bundle_file)
+                self.assertTrue(errors, bad)
+                self.assertFalse(packed.exists(), bad)
+        # File mode: non-object raw / non-array checkpoints.
+        with tempfile.TemporaryDirectory() as td:
+            ev_root = Path(td) / "evidence-root"
+            ev_root.mkdir()
+            bundle_file = Path(td) / "bundle.json"
+            bundle_file.write_text(json.dumps(
+                gate_bundle(ev_root)))
+            for bad_raw in ("[]", '"x"'):
+                raw = Path(td) / "raw.json"
+                raw.write_text(bad_raw)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    code = report_pack.main(
+                        ["validate", str(raw),
+                         "--checkpoint-bundle", str(bundle_file)])
+                self.assertEqual(code, 1, bad_raw)
+            d = raw_with_formal_claims()
+            d["checkpoints"] = 7
+            raw = Path(td) / "raw.json"
+            raw.write_text(json.dumps(d))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = report_pack.main(
+                    ["validate", str(raw),
+                     "--checkpoint-bundle", str(bundle_file)])
+            self.assertEqual(code, 1)
+
+    def test_file_mode_bundle_cross_checks_all_fields(self):
+        with tempfile.TemporaryDirectory() as td:
+            ev_root = Path(td) / "evidence-root"
+            ev_root.mkdir()
+            bundle_file = ev_root / "bundle.json"
+            bundle_file.write_text(json.dumps(
+                gate_bundle(ev_root)))
+
+            def run(raw_data):
+                raw = Path(td) / "raw.json"
+                raw.write_text(json.dumps(raw_data))
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    code = report_pack.main(
+                        ["validate", str(raw),
+                         "--checkpoint-bundle", str(bundle_file)])
+                return code, out.getvalue()
+
+            code, _ = run(raw_with_formal_claims())
+            self.assertEqual(code, 0)
+            d = raw_with_formal_claims()
+            d["checkpoints"][0]["content_result"] = "PENDING"
+            code, text = run(d)
+            self.assertEqual(code, 1)
+            self.assertIn("content_result", text)
+            d = raw_with_formal_claims()
+            d["checkpoints"][0]["reviewer_session"] = \
+                "sha256:cccccccccccc"
+            code, text = run(d)
+            self.assertEqual(code, 1)
+            self.assertIn("reviewer_session", text)
+            self.assertIn("!= bundle", text)
+            # Deviation recorded only in the bundle must surface.
+            data = json.loads(bundle_file.read_text())
+            data["checkpoints"][0]["deviation"] = "reviewed late"
+            bundle_file.write_text(json.dumps(data))
+            code, text = run(raw_with_formal_claims())
+            self.assertEqual(code, 1)
+            self.assertIn("deviation", text)
+            self.assertIn("!= bundle", text)
+
+    def test_pack_evidence_root_defaults_above_json(self):
+        with tempfile.TemporaryDirectory() as td:
+            packed, errors = self._pack_with_bundle(
+                td, evidence_root=False, bundle_in_json=True)
+            self.assertEqual(errors, [])
+            self.assertTrue((packed / "cp-a-evidence.txt")
+                            .is_file())
+            self.assertEqual(
+                report_pack.validate_report_dir(packed), [])
+
+    def test_force_repack_without_bundle_removes_evidence(self):
+        with tempfile.TemporaryDirectory() as td:
+            packed, errors = self._pack_with_bundle(td)
+            self.assertEqual(errors, [])
+            self.assertTrue((packed / "cp-a-evidence.txt")
+                            .is_file())
+            src = Path(td) / "src"
+            errors = report_pack.pack(
+                src / "mds", EXAMPLE_RAW, packed, force=True,
+                summary_file=EXAMPLE_SUMMARY,
+                readme_file=src / "README.md")
+            self.assertEqual(errors, [])
+            self.assertFalse(
+                (packed / "json" / "checkpoint-bundle.json")
+                .exists())
+            for gate in checkpoint_gate.GATES:
+                self.assertFalse(
+                    (packed / f"{gate.lower()}-evidence.txt")
+                    .exists(), gate)
+            self.assertEqual(
+                report_pack.validate_report_dir(packed), [])
+
+    def test_bundle_skeleton_format_matches_gate(self):
+        # Independent format source: the shipped skeleton must
+        # keep matching the gate bundle shape, so test helpers
+        # sealing via internals cannot hide format drift.
+        skeleton = json.loads(
+            (TOOLKIT / "templates"
+             / "checkpoint-bundle-skeleton.json").read_text())
+        fresh = checkpoint_gate.new_bundle(
+            "sha256:aaaaaaaaaaaa", "t")
+        self.assertEqual(sorted(skeleton), sorted(fresh))
+        self.assertEqual(
+            [sorted(c) for c in skeleton["checkpoints"]],
+            [sorted(c) for c in fresh["checkpoints"]])
+        errors, computed = checkpoint_gate.validate_bundle(
+            skeleton, TOOLKIT)
+        self.assertEqual(
+            computed, {g: "PENDING"
+                       for g in checkpoint_gate.GATES})
+        self.assertTrue(all("ledger" in e for e in errors),
+                        errors)
 
 
 if __name__ == "__main__":

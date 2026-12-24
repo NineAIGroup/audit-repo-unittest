@@ -27,7 +27,11 @@ Subcommands:
       and cross-checked gate by gate; a retrospective bundle
       computes formal FAIL, so the claim fails validation. Legacy
       reports whose checkpoints carry only result keep validating
-      as legacy records, not as formal gate claims.
+      as legacy records, not as formal gate claims: a legacy
+      result-only PASS is an unverified historical record with no
+      evidence bundle behind it, and consumers must not treat it
+      as a formal gate PASS. Only formal_result PASS backed by a
+      revalidated bundle is a formal claim.
       Checks: required keys, enums, recomputed formulas (pass/kill
       rates, category weights/points/pct/status, suite quality, gate
       cap), dashboard flatness/types/consistency, cross raw/summary
@@ -81,6 +85,8 @@ REQUIRED_TOP_KEYS = {
     "history", "pstack_skills", "openspec", "agent_communication",
     "checkpoints", "same_vendor_reviewer_caveat", "limits", "evidence_index",
 }
+CHECKPOINT_GATES = ("CP-A", "CP-B", "CP-C", "CP-D",
+                    "CP-REPORT", "CP-DESIGN", "CP-DELIVERABLE")
 VERDICT_LABELS = {"No tests", "Decorative", "Weak", "Useful with important gaps", "Strong"}
 MUTATION_RESULTS = {"KILLED", "SURVIVED", "INFRA_ERROR", "TIMEOUT"}
 MUTATION_PROTOTYPE_STATES = {"PROVEN_RED_GREEN", "NOT_APPLICABLE_KILLED", "ABSENT"}
@@ -315,10 +321,21 @@ def validate_report(data):
         ht = h.get("mutations_total")
         if _is_num(hk) and _is_num(ht) and ht:
             _close(errors, f"history[{h.get('audit_sequence')}].kill_rate_of_sampled_pct", h.get("kill_rate_of_sampled_pct"), hk / ht * 100)
-    for c in _section(errors, data, "checkpoints", list):
+    checkpoint_entries = _section(errors, data, "checkpoints", list)
+    seen_gates = []
+    for c in checkpoint_entries:
         if not isinstance(c, dict):
             errors.append("checkpoints entries must be JSON objects")
             continue
+        gate = c.get("gate")
+        if gate not in CHECKPOINT_GATES:
+            errors.append(f"checkpoints {gate!r}: gate invalid, "
+                          f"want one of {list(CHECKPOINT_GATES)}")
+        elif gate in seen_gates:
+            errors.append(f"checkpoints {gate}: gate listed more "
+                          "than once")
+        else:
+            seen_gates.append(gate)
         if c.get("result") not in ("PASS", "FAIL", "PENDING"):
             errors.append(f"checkpoints {c.get('gate')}: result invalid "
                           f"{c.get('result')!r}")
@@ -335,6 +352,11 @@ def validate_report(data):
         if formal == "PASS" and c.get("content_result") == "FAIL":
             errors.append(f"checkpoints {c.get('gate')}: content "
                           "FAIL cannot be formal PASS")
+        if "deviation" in c and c["deviation"] is not None \
+                and not isinstance(c["deviation"], str):
+            errors.append(f"checkpoints {c.get('gate')}: deviation "
+                          f"must be a string or null, "
+                          f"got {c['deviation']!r}")
         if formal == "PASS" and c.get("deviation"):
             errors.append(f"checkpoints {c.get('gate')}: deviation "
                           "recorded, formal verdict cannot be PASS")
@@ -348,6 +370,22 @@ def validate_report(data):
             pass
         else:
             errors.append(f"checkpoints {c.get('gate')}: reviewer_session format invalid {sess!r}, want sha256 plus 12 hex or null while PENDING")
+    # Formal fields opt a report into gate enforcement: once any
+    # checkpoint carries content/formal/deviation, CP-A..CP-D must
+    # each be claimed exactly once (duplicates already error
+    # above), so a lone CP-A formal PASS cannot pass as complete.
+    # Legacy result-only records make no formal claim and are not
+    # completeness-checked; their PASS is unverified (see module
+    # docstring).
+    if any(isinstance(c, dict) and any(
+            field in c for field in
+            ("content_result", "formal_result", "deviation"))
+            for c in checkpoint_entries):
+        for gate in checkpoint_gate.GATES:
+            if gate not in seen_gates:
+                errors.append(f"checkpoints {gate}: missing; formal "
+                              "checkpoint fields require CP-A..CP-D "
+                              "exactly once")
     for trail, s in _walk_strings(data):
         if ABS_PATH_RE.search(s):
             errors.append(f"absolute local path at {trail}: {s[:60]}")
@@ -853,6 +891,63 @@ def validate_md_dir(md_dir, legacy=False, report_root=None):
     return errors
 
 
+def _raw_checkpoint_entries(raw):
+    """Dict checkpoint entries for CP-A..CP-D; malformed raw
+    (non-object top level, non-array checkpoints) yields none,
+    never a crash. Unknown gates are validate_report's error."""
+    if isinstance(raw, dict) and isinstance(raw.get("checkpoints"),
+                                            list):
+        return [c for c in raw["checkpoints"]
+                if isinstance(c, dict)
+                and c.get("gate") in checkpoint_gate.GATES]
+    return []
+
+
+def _cross_check_bundle_claims(raw, bundle, computed):
+    """Raw CP-A..CP-D claims vs bundle, gate by gate: formal
+    verdict (recomputed), content_result, deviation, and
+    reviewer_session must all agree with the bundle entry."""
+    errors = []
+    if not isinstance(bundle, dict):
+        return errors  # validate_bundle already reported it
+    bundle_entries = {}
+    if isinstance(bundle.get("checkpoints"), list):
+        bundle_entries = {c.get("gate"): c
+                          for c in bundle["checkpoints"]
+                          if isinstance(c, dict)}
+    for c in _raw_checkpoint_entries(raw):
+        gate = c["gate"]
+        claimed = c.get("formal_result", c.get("result"))
+        if claimed != computed.get(gate):
+            errors.append(
+                f"checkpoints {gate}: formal verdict claimed "
+                f"{claimed!r} but bundle recomputes to "
+                f"{computed.get(gate)!r}")
+        entry = bundle_entries.get(gate)
+        if entry is None:
+            continue
+        content = c.get("content_result")
+        if content is not None \
+                and content != entry.get("content_verdict"):
+            errors.append(
+                f"checkpoints {gate}: content_result {content!r} "
+                f"!= bundle content verdict "
+                f"{entry.get('content_verdict')!r}")
+        if c.get("deviation") != entry.get("deviation"):
+            errors.append(
+                f"checkpoints {gate}: deviation "
+                f"{c.get('deviation')!r} != bundle deviation "
+                f"{entry.get('deviation')!r}")
+        if c.get("reviewer_session") \
+                != entry.get("reviewer_session"):
+            errors.append(
+                f"checkpoints {gate}: reviewer_session "
+                f"{c.get('reviewer_session')!r} != bundle "
+                f"reviewer_session "
+                f"{entry.get('reviewer_session')!r}")
+    return errors
+
+
 def _checkpoint_bundle_errors(root, raw):
     """Cross-check raw checkpoint claims against the gate bundle.
 
@@ -864,12 +959,7 @@ def _checkpoint_bundle_errors(root, raw):
     formal claim and need no bundle.
     """
     errors = []
-    entries = []
-    if isinstance(raw, dict) and isinstance(raw.get("checkpoints"),
-                                            list):
-        entries = [c for c in raw["checkpoints"]
-                   if isinstance(c, dict)
-                   and c.get("gate") in checkpoint_gate.GATES]
+    entries = _raw_checkpoint_entries(raw)
     claims_pass = any(c.get("formal_result") == "PASS"
                       for c in entries)
     bundle_path = Path(root) / "json" / "checkpoint-bundle.json"
@@ -888,27 +978,7 @@ def _checkpoint_bundle_errors(root, raw):
     bundle_errors, computed = checkpoint_gate.validate_bundle(
         bundle, Path(root))
     errors += [f"checkpoint bundle: {e}" for e in bundle_errors]
-    bundle_entries = {}
-    if isinstance(bundle, dict) and isinstance(
-            bundle.get("checkpoints"), list):
-        bundle_entries = {c.get("gate"): c
-                          for c in bundle["checkpoints"]
-                          if isinstance(c, dict)}
-    for c in entries:
-        gate = c["gate"]
-        claimed = c.get("formal_result", c.get("result"))
-        if claimed != computed.get(gate):
-            errors.append(
-                f"checkpoints {gate}: formal verdict claimed "
-                f"{claimed!r} but bundle recomputes to "
-                f"{computed.get(gate)!r}")
-        content = c.get("content_result")
-        bundle_content = (bundle_entries.get(gate) or {}).get(
-            "content_verdict")
-        if content is not None and content != bundle_content:
-            errors.append(
-                f"checkpoints {gate}: content_result {content!r} "
-                f"!= bundle content verdict {bundle_content!r}")
+    errors += _cross_check_bundle_claims(raw, bundle, computed)
     return errors
 
 
@@ -1023,6 +1093,58 @@ def scaffold(out, force=False):
     return []
 
 
+def _normalise_evidence_rel(rel):
+    """Normalised posix evidence path, or None when unsafe:
+    non-string, empty, absolute, backslash, or traversal."""
+    if not isinstance(rel, str) or not rel.strip() \
+            or "\\" in rel or Path(rel).is_absolute():
+        return None
+    parts = [p for p in Path(rel).parts if p != "."]
+    if not parts or ".." in parts:
+        return None
+    return "/".join(parts)
+
+
+def _bundle_evidence_paths(bundle_data):
+    """(normalised evidence paths, errors) from a bundle object.
+    Malformed types produce errors, never crashes."""
+    paths, errors = [], []
+    if not isinstance(bundle_data, dict):
+        return paths, ["checkpoint bundle top level must be a "
+                       "JSON object"]
+    entries = bundle_data.get("checkpoints")
+    if not isinstance(entries, list):
+        return paths, ["checkpoint bundle checkpoints must be a "
+                       "JSON array"]
+    for entry in entries:
+        if not isinstance(entry, dict):
+            errors.append("checkpoint bundle checkpoints entries "
+                          "must be JSON objects")
+            continue
+        evidence = entry.get("evidence")
+        if evidence is None:
+            continue
+        if not isinstance(evidence, list):
+            errors.append(f"checkpoint bundle {entry.get('gate')}: "
+                          "evidence must be a JSON array")
+            continue
+        for ev in evidence:
+            if not isinstance(ev, dict):
+                errors.append(
+                    f"checkpoint bundle {entry.get('gate')}: "
+                    "evidence entries must be JSON objects")
+                continue
+            rel = _normalise_evidence_rel(ev.get("path"))
+            if rel is None:
+                errors.append(
+                    f"checkpoint bundle {entry.get('gate')}: "
+                    f"evidence path must be relative and stay "
+                    f"inside the report root: {ev.get('path')!r}")
+            else:
+                paths.append(rel)
+    return paths, errors
+
+
 def pack(md_dir, json_file, out, force=False, summary_file=None, readme_file=None, checkpoint_bundle=None, checkpoint_evidence_root=None):
     """Pack split (with summary) or legacy (without) deliverable.
 
@@ -1035,6 +1157,10 @@ def pack(md_dir, json_file, out, force=False, summary_file=None, readme_file=Non
     if summary_file and not readme_file:
         errors.append("split pack requires --readme (README.md entry page); "
                       "without it the packed folder would fail validation")
+    if checkpoint_bundle \
+            and not Path(checkpoint_bundle).is_file():
+        errors.append(f"checkpoint bundle not found: "
+                      f"{checkpoint_bundle}")
     try:
         data = json.loads(Path(json_file).read_text())
     except (OSError, ValueError) as exc:
@@ -1081,32 +1207,72 @@ def pack(md_dir, json_file, out, force=False, summary_file=None, readme_file=Non
                             staged / "json" / "checkpoint-bundle.json")
             # Evidence files travel with the bundle so the packed
             # report is self-verifying: copy each listed file from
-            # the evidence root (default: the bundle's directory)
-            # to the same relative path under the report root.
-            ev_root = Path(checkpoint_evidence_root) \
-                if checkpoint_evidence_root \
-                else Path(checkpoint_bundle).resolve().parent
+            # the evidence root to the same relative path under
+            # the report root. Default evidence root mirrors
+            # file-mode validate: a bundle sitting in json/
+            # resolves evidence against the report root above it,
+            # otherwise against the bundle's directory.
+            if checkpoint_evidence_root:
+                ev_root = Path(checkpoint_evidence_root)
+            else:
+                ev_root = Path(checkpoint_bundle).resolve().parent
+                if ev_root.name == "json":
+                    ev_root = ev_root.parent
             try:
                 bundle_data = _load_json(checkpoint_bundle)
-            except (OSError, ValueError):
-                bundle_data = {}
-            for entry in bundle_data.get("checkpoints") or []:
-                if not isinstance(entry, dict):
+            except (OSError, ValueError) as exc:
+                return [f"cannot read checkpoint bundle: {exc}"]
+            rel_paths, ev_errors = _bundle_evidence_paths(
+                bundle_data)
+            # Evidence must never overwrite a staged deliverable
+            # file (json/raw.json, README.md, mds/*.md, the bundle
+            # itself, ...), its parent directories, or another
+            # evidence file. Case-folded comparison also refuses
+            # collisions on case-insensitive filesystems.
+            protected = {p.relative_to(staged).as_posix().casefold()
+                         for p in staged.rglob("*") if p.is_file()}
+            seen_evidence = set()
+            copies = []
+            for rel in rel_paths:
+                folded = rel.casefold()
+                if folded in seen_evidence:
+                    ev_errors.append(
+                        f"checkpoint evidence path listed more "
+                        f"than once: {rel}")
                     continue
-                for ev in entry.get("evidence") or []:
-                    if not isinstance(ev, dict):
-                        continue
-                    rel = ev.get("path")
-                    if not isinstance(rel, str) or not rel \
-                            or Path(rel).is_absolute() \
-                            or ".." in Path(rel).parts:
-                        continue
-                    src_ev = ev_root / rel
-                    if src_ev.is_file():
-                        dst_ev = staged / rel
-                        dst_ev.parent.mkdir(parents=True,
-                                            exist_ok=True)
-                        shutil.copyfile(src_ev, dst_ev)
+                seen_evidence.add(folded)
+                if any(folded == keep
+                       or folded.startswith(keep + "/")
+                       or keep.startswith(folded + "/")
+                       for keep in protected):
+                    ev_errors.append(
+                        f"checkpoint evidence path collides with "
+                        f"a deliverable file, refusing to "
+                        f"overwrite: {rel}")
+                    continue
+                src_ev = ev_root / rel
+                if not src_ev.is_file():
+                    ev_errors.append(
+                        f"checkpoint evidence file missing: {rel} "
+                        f"(under evidence root {ev_root})")
+                    continue
+                # A symlinked source (or symlinked parent) must
+                # still resolve inside the evidence root; copying
+                # outside files into the deliverable is refused.
+                if ev_root.resolve() not in \
+                        src_ev.resolve().parents:
+                    ev_errors.append(
+                        f"checkpoint evidence file resolves "
+                        f"outside the evidence root, refusing to "
+                        f"copy: {rel}")
+                    continue
+                copies.append((src_ev, rel))
+            if ev_errors:
+                return ev_errors
+            for src_ev, rel in copies:
+                dst_ev = staged / rel
+                dst_ev.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src_ev, dst_ev)
         staged_errors = validate_report_dir(staged)
         if staged_errors:
             return [f"pack would produce an invalid report: {e}"
@@ -1117,7 +1283,34 @@ def pack(md_dir, json_file, out, force=False, summary_file=None, readme_file=Non
             keep = {"raw.json", "audit-summary.json"} if summary_file else {"report.json"}
             if checkpoint_bundle:
                 keep.add("checkpoint-bundle.json")
+            # Evidence listed by a previous bundle in the output
+            # is stale once re-packed without it (or with a bundle
+            # listing different evidence): remove those files too,
+            # not just the stale bundle json. Deliverable paths
+            # and files in the new staged pack are never removed.
+            stale_evidence = []
+            old_bundle = out / "json" / "checkpoint-bundle.json"
+            if old_bundle.is_file():
+                try:
+                    stale_evidence, _ = _bundle_evidence_paths(
+                        _load_json(old_bundle))
+                except (OSError, ValueError):
+                    stale_evidence = []
             _clean_stale(out, keep, keep_readme=bool(readme_file))
+            staged_rels = {p.relative_to(staged).as_posix()
+                           .casefold()
+                           for p in staged.rglob("*") if p.is_file()}
+            for rel in stale_evidence:
+                if rel.casefold() in staged_rels:
+                    continue
+                target = out / rel
+                if target.is_file() or target.is_symlink():
+                    target.unlink()
+                    parent = target.parent
+                    while parent != out and parent.is_dir() \
+                            and not any(parent.iterdir()):
+                        parent.rmdir()
+                        parent = parent.parent
         for src in sorted(staged.rglob("*")):
             if src.is_file():
                 _copy_unless_same(src, out / src.relative_to(staged))
@@ -1153,7 +1346,9 @@ def main(argv=None):
     p_pack.add_argument("--checkpoint-evidence-root", default=None,
                         help="directory bundle evidence paths resolve "
                              "against when packing (default: the "
-                             "bundle's directory)")
+                             "bundle's parent directory's parent "
+                             "when it sits in json/, else its "
+                             "directory)")
     p_pack.add_argument("--checkpoint-bundle", default=None,
                         help="gate evidence bundle to copy into "
                              "json/checkpoint-bundle.json; evidence "
@@ -1206,22 +1401,12 @@ def main(argv=None):
                     bundle, bundle_root)
                 errors += [f"checkpoint bundle: {e}"
                            for e in b_errors]
-                for c in data.get("checkpoints") or []:
-                    if isinstance(c, dict) and c.get("gate") in \
-                            checkpoint_gate.GATES:
-                        claimed = c.get("formal_result",
-                                        c.get("result"))
-                        if claimed != computed.get(c["gate"]):
-                            errors.append(
-                                f"checkpoints {c['gate']}: formal "
-                                f"verdict claimed {claimed!r} but "
-                                f"bundle recomputes to "
-                                f"{computed.get(c['gate'])!r}")
+                errors += _cross_check_bundle_claims(
+                    data, bundle, computed)
             except (OSError, ValueError) as exc:
                 errors.append(f"cannot read checkpoint bundle: {exc}")
-        elif any(isinstance(c, dict)
-                 and c.get("formal_result") == "PASS"
-                 for c in data.get("checkpoints") or []):
+        elif any(c.get("formal_result") == "PASS"
+                 for c in _raw_checkpoint_entries(data)):
             errors.append("checkpoint formal PASS claimed but no "
                           "--checkpoint-bundle given; a formal gate "
                           "claim must validate against its evidence "
