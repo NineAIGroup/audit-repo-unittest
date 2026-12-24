@@ -51,8 +51,10 @@ import hashlib
 import importlib.util
 import inspect
 import json
+import importlib
 import os
 import re
+import shutil
 import shlex
 import subprocess
 import sys
@@ -216,26 +218,55 @@ def list_tests(root):
     return names
 
 
+_ACTIVATED_ROOTS = set()
+
+
+def _activate_root(root):
+    """Make root the import root; drop previously activated roots
+    so a same-named module from another project can never win."""
+    root = str(root)
+    for entry in list(_ACTIVATED_ROOTS):
+        if entry != root and entry in sys.path:
+            sys.path.remove(entry)
+    _ACTIVATED_ROOTS.add(root)
+    if root in sys.path:
+        sys.path.remove(root)
+    sys.path.insert(0, root)
+
+
 def _load_module(path, root):
     name = "audit_target_" + hashlib.sha256(
         str(path).encode()).hexdigest()[:12]
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
-    for entry in (str(root), str(path.parent)):
-        if entry not in sys.path:
-            sys.path.insert(0, entry)
+    parent = str(path.parent)
+    if parent not in sys.path:
+        sys.path.insert(1, parent)
     spec.loader.exec_module(module)
     return module
 
 
 def run_builtin(root):
     root = Path(root).resolve()
-    # Purge cached modules from under root so a mutation (or a
-    # restore) is actually re-imported, never served stale from
-    # sys.modules -- the classic false-survived trap.
+    # Bytecode protection (toolkit lesson): an equal-size mutant
+    # written within the same mtime second can be masked by a
+    # stale .pyc, producing a false "survived".  Drop pycache
+    # under root and stop writing bytecode for this process.
+    sys.dont_write_bytecode = True
+    for cache in root.rglob("__pycache__"):
+        shutil.rmtree(cache, ignore_errors=True)
+    importlib.invalidate_caches()
+    _activate_root(root)
+    # Purge cached modules from under this or any previously
+    # activated root so a mutation (or restore, or a different
+    # project with a same-named module) is actually re-imported,
+    # never served stale from sys.modules.
+    roots = [Path(p) for p in _ACTIVATED_ROOTS]
     for name, module in list(sys.modules.items()):
         module_file = getattr(module, "__file__", None)
-        if module_file and Path(module_file).resolve().is_relative_to(root):
+        if module_file and any(
+                Path(module_file).resolve().is_relative_to(r)
+                for r in roots):
             del sys.modules[name]
     results = []
     for path in discover_test_files(root):
