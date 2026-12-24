@@ -1,0 +1,66 @@
+{
+  "_comment": "A3a (NIN-886) audit config: the ONLY thing adapted for this non-Python suite. run_proof.py fills sandbox/log_dir with absolute temp paths and feeds this to scripts/mutation_runner.py unchanged. No toolkit code was modified.",
+  "command": [
+    "node",
+    "--test",
+    "test/cart.test.js"
+  ],
+  "coverage_command": [
+    "node",
+    "--experimental-test-coverage",
+    "--test",
+    "test/cart.test.js"
+  ],
+  "framework": "node:test (Node.js built-in test runner)",
+  "mutations": [
+    {
+      "behaviour": "B1 subtotal sums price*qty",
+      "file": "src/cart.js",
+      "id": "M1",
+      "mutation": "subtotal ignores qty",
+      "new": "sum + item.price",
+      "old": "sum + item.price * item.qty"
+    },
+    {
+      "behaviour": "B2 SAVE10 case-insensitive",
+      "file": "src/cart.js",
+      "id": "M2",
+      "mutation": "discount code becomes case-sensitive",
+      "new": "code === \"SAVE10\"",
+      "old": "code.toUpperCase() === \"SAVE10\""
+    },
+    {
+      "behaviour": "B3 unknown code no discount",
+      "file": "src/cart.js",
+      "id": "M3",
+      "mutation": "unknown code also gets 10% off",
+      "new": "if (code.toUpperCase() === \"SAVE10\") return 0.1;\n  return 0.1;",
+      "old": "if (code.toUpperCase() === \"SAVE10\") return 0.1;\n  return 0;"
+    },
+    {
+      "behaviour": "B4 free shipping at >=100",
+      "file": "src/cart.js",
+      "id": "M4",
+      "mutation": "free-shipping threshold raised to 1000",
+      "new": "if (amount >= 1000) return 0;",
+      "old": "if (amount >= 100) return 0;"
+    },
+    {
+      "behaviour": "B5 empty cart shipping 0",
+      "file": "src/cart.js",
+      "id": "M5",
+      "mutation": "empty cart charged shipping",
+      "new": "if (amount === -1) return 0;",
+      "old": "if (amount === 0) return 0;"
+    },
+    {
+      "behaviour": "B6 tax 8%",
+      "file": "src/cart.js",
+      "id": "M6",
+      "mutation": "tax rate doubled to 16%",
+      "new": "amount * 0.16 * 100",
+      "old": "amount * 0.08 * 100"
+    }
+  ],
+  "timeout_seconds": 120
+}

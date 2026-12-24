@@ -1,0 +1,7 @@
+id	behaviour	mutation	result	exit	seconds	command	failing_tests
+M1	B1 subtotal sums price*qty	subtotal ignores qty	KILLED	1	0.3	node --test test/cart.test.js	
+M2	B2 SAVE10 case-insensitive	discount code becomes case-sensitive	SURVIVED	0	0.3	node --test test/cart.test.js	
+M3	B3 unknown code no discount	unknown code also gets 10% off	KILLED	1	0.2	node --test test/cart.test.js	
+M4	B4 free shipping at >=100	free-shipping threshold raised to 1000	KILLED	1	0.2	node --test test/cart.test.js	
+M5	B5 empty cart shipping 0	empty cart charged shipping	KILLED	1	0.2	node --test test/cart.test.js	
+M6	B6 tax 8%	tax rate doubled to 16%	KILLED	1	0.2	node --test test/cart.test.js	
