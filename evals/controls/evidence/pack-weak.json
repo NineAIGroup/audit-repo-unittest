@@ -1,0 +1,501 @@
+{
+  "schema_version": "1.0",
+  "generated_at": null,
+  "repo": {
+    "name": "audit-repo-unittest controls/weak",
+    "commit": "aa2ce04d235becd9879dfeb3e782ebca4c9bdae5"
+  },
+  "audit_sequence": 1,
+  "snapshot_kind": "REAUDIT_ORIGINAL",
+  "audit": {
+    "method": "mutation audit via mutation_runner.py config only (NIN-889, non-blind)",
+    "mutation_set_id": "nin-888-planted-10-pending",
+    "thresholds_summary": "pre-registered in discrimination-thresholds.json",
+    "toolkit_name": "audit-repo-unittest"
+  },
+  "verdict": {
+    "label": "Decorative",
+    "label_app_only": "Decorative",
+    "label_app_only_basis": "provisional kill-rate mapping, A9 rubric pending",
+    "score_indicative": {
+      "overall_10": null,
+      "overall_is_official": false,
+      "overall_basis": "not scored: A9 pending",
+      "app_only_10": null,
+      "app_only_is_official": false,
+      "app_only_basis": "not scored: A9 pending"
+    },
+    "verdict_scale_enum": [
+      "No tests",
+      "Decorative",
+      "Weak",
+      "Useful with important gaps",
+      "Strong"
+    ]
+  },
+  "metrics": {
+    "tests_total_defined": 11,
+    "tests_executed": 11,
+    "tests_passed": 11,
+    "tests_failed": 0,
+    "tests_skipped": 0,
+    "pass_rate_pct": 100.0,
+    "pass_rate_of_defined_pct": 100.0,
+    "assertions": null,
+    "assertions_source": "not counted",
+    "baseline_runs": 1,
+    "flaky_runs_observed": 0,
+    "duration_seconds_median": null,
+    "duration_source": "not recorded"
+  },
+  "coverage": {
+    "tool": null,
+    "statements_total": null,
+    "statements_missed": null,
+    "coverage_pct": null,
+    "modules": []
+  },
+  "test_quality": {
+    "strengths": [],
+    "weaknesses": [
+      "coverage not_checked in this run"
+    ]
+  },
+  "mutations": {
+    "total_sampled": 10,
+    "killed": 0,
+    "survived": 10,
+    "infra_error": 0,
+    "timeout": 0,
+    "kill_rate_pct": 0.0,
+    "kill_rate_of_sampled_pct": 0.0,
+    "kill_rate_formula": "killed/(killed+survived)",
+    "results": [
+      {
+        "id": "D01",
+        "behaviour": "auth bypass: empty token accepted",
+        "break_applied": "auth bypass: empty token accepted",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT",
+        "prototype": {
+          "test_name": null,
+          "green_on_original": null,
+          "red_on_mutant": null,
+          "single_failure": null
+        }
+      },
+      {
+        "id": "D02",
+        "behaviour": "expired token accepted",
+        "break_applied": "expired token accepted",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT",
+        "prototype": {
+          "test_name": null,
+          "green_on_original": null,
+          "red_on_mutant": null,
+          "single_failure": null
+        }
+      },
+      {
+        "id": "D03",
+        "behaviour": "wrong error code: not-found returns 200",
+        "break_applied": "wrong error code: not-found returns 200",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT",
+        "prototype": {
+          "test_name": null,
+          "green_on_original": null,
+          "red_on_mutant": null,
+          "single_failure": null
+        }
+      },
+      {
+        "id": "D04",
+        "behaviour": "silent fallback: unknown currency treated as USD",
+        "break_applied": "silent fallback: unknown currency treated as USD",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT",
+        "prototype": {
+          "test_name": null,
+          "green_on_original": null,
+          "red_on_mutant": null,
+          "single_failure": null
+        }
+      },
+      {
+        "id": "D05",
+        "behaviour": "stale cache: invalidate is a no-op",
+        "break_applied": "stale cache: invalidate is a no-op",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT",
+        "prototype": {
+          "test_name": null,
+          "green_on_original": null,
+          "red_on_mutant": null,
+          "single_failure": null
+        }
+      },
+      {
+        "id": "D06",
+        "behaviour": "missing alias: alias table not consulted",
+        "break_applied": "missing alias: alias table not consulted",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT",
+        "prototype": {
+          "test_name": null,
+          "green_on_original": null,
+          "red_on_mutant": null,
+          "single_failure": null
+        }
+      },
+      {
+        "id": "D07",
+        "behaviour": "discount threshold off by one (> instead of >=)",
+        "break_applied": "discount threshold off by one (> instead of >=)",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT",
+        "prototype": {
+          "test_name": null,
+          "green_on_original": null,
+          "red_on_mutant": null,
+          "single_failure": null
+        }
+      },
+      {
+        "id": "D08",
+        "behaviour": "negative quantity accepted",
+        "break_applied": "negative quantity accepted",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT",
+        "prototype": {
+          "test_name": null,
+          "green_on_original": null,
+          "red_on_mutant": null,
+          "single_failure": null
+        }
+      },
+      {
+        "id": "D09",
+        "behaviour": "role check case-sensitive (ADMIN rejected)",
+        "break_applied": "role check case-sensitive (ADMIN rejected)",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT",
+        "prototype": {
+          "test_name": null,
+          "green_on_original": null,
+          "red_on_mutant": null,
+          "single_failure": null
+        }
+      },
+      {
+        "id": "D10",
+        "behaviour": "division by zero returns 0 silently",
+        "break_applied": "division by zero returns 0 silently",
+        "result": "SURVIVED",
+        "exit_code": 0,
+        "failing_count": null,
+        "failing_tests": [],
+        "caught_by": [],
+        "prototype_status": "ABSENT",
+        "prototype": {
+          "test_name": null,
+          "green_on_original": null,
+          "red_on_mutant": null,
+          "single_failure": null
+        }
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "title": "Survived mutation D01",
+      "area": "controls",
+      "behaviour": "auth bypass: empty token accepted",
+      "source_type": "DOCUMENTED",
+      "risk": "planted defect unguarded",
+      "priority": "P1",
+      "fixture_needed": "none: control sample",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "evals/controls/evidence/discrimination.md",
+          "anchor": null
+        }
+      ],
+      "effect_if_broken": "defect ships undetected by this suite",
+      "prototype_test": null,
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F2",
+      "title": "Survived mutation D02",
+      "area": "controls",
+      "behaviour": "expired token accepted",
+      "source_type": "DOCUMENTED",
+      "risk": "planted defect unguarded",
+      "priority": "P1",
+      "fixture_needed": "none: control sample",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "evals/controls/evidence/discrimination.md",
+          "anchor": null
+        }
+      ],
+      "effect_if_broken": "defect ships undetected by this suite",
+      "prototype_test": null,
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F3",
+      "title": "Survived mutation D03",
+      "area": "controls",
+      "behaviour": "wrong error code: not-found returns 200",
+      "source_type": "DOCUMENTED",
+      "risk": "planted defect unguarded",
+      "priority": "P1",
+      "fixture_needed": "none: control sample",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "evals/controls/evidence/discrimination.md",
+          "anchor": null
+        }
+      ],
+      "effect_if_broken": "defect ships undetected by this suite",
+      "prototype_test": null,
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F4",
+      "title": "Survived mutation D04",
+      "area": "controls",
+      "behaviour": "silent fallback: unknown currency treated as USD",
+      "source_type": "DOCUMENTED",
+      "risk": "planted defect unguarded",
+      "priority": "P1",
+      "fixture_needed": "none: control sample",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "evals/controls/evidence/discrimination.md",
+          "anchor": null
+        }
+      ],
+      "effect_if_broken": "defect ships undetected by this suite",
+      "prototype_test": null,
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F5",
+      "title": "Survived mutation D05",
+      "area": "controls",
+      "behaviour": "stale cache: invalidate is a no-op",
+      "source_type": "DOCUMENTED",
+      "risk": "planted defect unguarded",
+      "priority": "P1",
+      "fixture_needed": "none: control sample",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "evals/controls/evidence/discrimination.md",
+          "anchor": null
+        }
+      ],
+      "effect_if_broken": "defect ships undetected by this suite",
+      "prototype_test": null,
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F6",
+      "title": "Survived mutation D06",
+      "area": "controls",
+      "behaviour": "missing alias: alias table not consulted",
+      "source_type": "DOCUMENTED",
+      "risk": "planted defect unguarded",
+      "priority": "P1",
+      "fixture_needed": "none: control sample",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "evals/controls/evidence/discrimination.md",
+          "anchor": null
+        }
+      ],
+      "effect_if_broken": "defect ships undetected by this suite",
+      "prototype_test": null,
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F7",
+      "title": "Survived mutation D07",
+      "area": "controls",
+      "behaviour": "discount threshold off by one (> instead of >=)",
+      "source_type": "DOCUMENTED",
+      "risk": "planted defect unguarded",
+      "priority": "P1",
+      "fixture_needed": "none: control sample",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "evals/controls/evidence/discrimination.md",
+          "anchor": null
+        }
+      ],
+      "effect_if_broken": "defect ships undetected by this suite",
+      "prototype_test": null,
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F8",
+      "title": "Survived mutation D08",
+      "area": "controls",
+      "behaviour": "negative quantity accepted",
+      "source_type": "DOCUMENTED",
+      "risk": "planted defect unguarded",
+      "priority": "P1",
+      "fixture_needed": "none: control sample",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "evals/controls/evidence/discrimination.md",
+          "anchor": null
+        }
+      ],
+      "effect_if_broken": "defect ships undetected by this suite",
+      "prototype_test": null,
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F9",
+      "title": "Survived mutation D09",
+      "area": "controls",
+      "behaviour": "role check case-sensitive (ADMIN rejected)",
+      "source_type": "DOCUMENTED",
+      "risk": "planted defect unguarded",
+      "priority": "P1",
+      "fixture_needed": "none: control sample",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "evals/controls/evidence/discrimination.md",
+          "anchor": null
+        }
+      ],
+      "effect_if_broken": "defect ships undetected by this suite",
+      "prototype_test": null,
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    },
+    {
+      "id": "F10",
+      "title": "Survived mutation D10",
+      "area": "controls",
+      "behaviour": "division by zero returns 0 silently",
+      "source_type": "DOCUMENTED",
+      "risk": "planted defect unguarded",
+      "priority": "P1",
+      "fixture_needed": "none: control sample",
+      "evidence": [
+        {
+          "base": "AUDIT3_EXP",
+          "path": "evals/controls/evidence/discrimination.md",
+          "anchor": null
+        }
+      ],
+      "effect_if_broken": "defect ships undetected by this suite",
+      "prototype_test": null,
+      "status_headline": "OPEN",
+      "status_app_only": "OPEN"
+    }
+  ],
+  "owner_decisions": [],
+  "suggestions": [],
+  "inventory_summary": {
+    "counting_method": "planted list",
+    "behaviours_total": 10,
+    "behaviours_with_no_test": 10,
+    "areas": []
+  },
+  "history": [],
+  "pstack_skills": {},
+  "openspec": {},
+  "agent_communication": {},
+  "checkpoints": [
+    {
+      "gate": "CP-A",
+      "result": "PENDING",
+      "reviewer_session": null
+    },
+    {
+      "gate": "CP-B",
+      "result": "PENDING",
+      "reviewer_session": null
+    },
+    {
+      "gate": "CP-C",
+      "result": "PENDING",
+      "reviewer_session": null
+    },
+    {
+      "gate": "CP-D",
+      "result": "PENDING",
+      "reviewer_session": null
+    }
+  ],
+  "same_vendor_reviewer_caveat": "non-blind, same author as planted list",
+  "limits": [
+    "planted list PENDING_HUMAN_CONFIRMATION",
+    "not blind (A2/NIN-890 separate)",
+    "no anchor (NIN-878/885 not merged)",
+    "coverage not_checked",
+    "rating mapping provisional (A9/NIN-891 pending)"
+  ],
+  "evidence_index": []
+}

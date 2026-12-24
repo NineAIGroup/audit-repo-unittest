@@ -52,3 +52,5 @@ jobs:
           path: self-audit-manifest.json
       - name: NIN-888 controls probe (weak/strong discrimination)
         run: python -m unittest discover -s evals/controls -p 'test_controls.py' -v
+      - name: NIN-889 discrimination audit (weak vs strong controls)
+        run: python -m unittest discover -s evals/controls -p 'test_discrimination.py' -v
