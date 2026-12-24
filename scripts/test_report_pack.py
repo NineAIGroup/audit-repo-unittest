@@ -20,6 +20,8 @@ EXAMPLE_RAW = TOOLKIT / "templates" / "examples" / "raw.json"
 EXAMPLE_SUMMARY = TOOLKIT / "templates" / "examples" / "audit-summary.json"
 SKELETON = TOOLKIT / "templates" / "report-skeleton.json"
 SUMMARY_SKELETON = TOOLKIT / "templates" / "audit-summary-skeleton.json"
+CHECKPOINT_SKELETON = (TOOLKIT / "templates"
+                       / "checkpoint-bundle-skeleton.json")
 
 
 def load_example():
@@ -567,6 +569,63 @@ class CheckpointClaimTest(unittest.TestCase):
             self.assertTrue(any("retrospective" in e
                                 or "recomputes to" in e
                                 for e in errors), errors)
+
+    def _scaffolded_filled(self, td, raw):
+        """Scaffold (skeleton bundle included), then fill raw +
+        summary with a complete report; return the report dir."""
+        out = Path(td) / "report"
+        self.assertEqual(report_pack.scaffold(out), [])
+        self.assertTrue(
+            (out / "json" / "checkpoint-bundle.json").is_file())
+        (out / "json" / "raw.json").write_text(json.dumps(raw))
+        (out / "json" / "audit-summary.json").write_text(
+            EXAMPLE_SUMMARY.read_text())
+        return out
+
+    def test_scaffold_skeleton_legacy_result_only_validates(self):
+        # NIN-865: scaffold copies the unsealed skeleton bundle in;
+        # a legacy result-only report (example raw checkpoints
+        # carry only result) makes no formal claim and must
+        # validate without hand-deleting the skeleton.
+        with tempfile.TemporaryDirectory() as td:
+            out = self._scaffolded_filled(td, load_raw())
+            self.assertEqual(report_pack.validate_report_dir(out), [])
+
+    def test_scaffold_skeleton_with_formal_claim_fails(self):
+        # The skeleton must not launder a formal claim: one
+        # actionable error, not ledger/cross-check noise.
+        with tempfile.TemporaryDirectory() as td:
+            out = self._scaffolded_filled(
+                td, raw_with_formal_claims())
+            errors = report_pack.validate_report_dir(out)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("unsealed scaffold skeleton", errors[0])
+            self.assertIn("checkpoint_gate.py init", errors[0])
+
+    def test_edited_or_malformed_bundle_not_waved_through(self):
+        # Only the pristine skeleton is "no claim". Editing it
+        # (real audit_id, still unsealed) or replacing it with a
+        # malformed bundle validates normally and fails, even for
+        # a legacy result-only report.
+        skeleton = json.loads(CHECKPOINT_SKELETON.read_text())
+        edited = dict(skeleton, audit_id="my-audit")
+        for bundle in (edited, {"ledger": []}, ["not", "a", "dict"]):
+            with tempfile.TemporaryDirectory() as td:
+                out = self._scaffolded_filled(td, load_raw())
+                (out / "json" / "checkpoint-bundle.json").write_text(
+                    json.dumps(bundle))
+                errors = report_pack.validate_report_dir(out)
+                self.assertTrue(
+                    any("checkpoint bundle" in e for e in errors),
+                    (bundle, errors))
+
+    def test_checkpoint_skeleton_template_matches_detection(self):
+        # Detection is an exact match on the constructed skeleton;
+        # pin the shipped template to it so the two cannot drift.
+        self.assertEqual(
+            json.loads(CHECKPOINT_SKELETON.read_text()),
+            checkpoint_gate.new_bundle("sha256:000000000000",
+                                       "example-audit"))
 
 
 class CheckpointMustFixTest(unittest.TestCase):

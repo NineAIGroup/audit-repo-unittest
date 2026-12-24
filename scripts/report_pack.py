@@ -31,7 +31,10 @@ Subcommands:
       result-only PASS is an unverified historical record with no
       evidence bundle behind it, and consumers must not treat it
       as a formal gate PASS. Only formal_result PASS backed by a
-      revalidated bundle is a formal claim.
+      revalidated bundle is a formal claim. The pristine unsealed
+      checkpoint-bundle skeleton scaffold copies in does not change
+      that (it is not a claim), while a formal claim against that
+      skeleton fails with instructions to initialise a real bundle.
       Checks: required keys, enums, recomputed formulas (pass/kill
       rates, category weights/points/pct/status, suite quality, gate
       cap), dashboard flatness/types/consistency, cross raw/summary
@@ -948,6 +951,20 @@ def _cross_check_bundle_claims(raw, bundle, computed):
     return errors
 
 
+def _is_scaffold_skeleton_bundle(bundle):
+    """True only for the pristine unsealed skeleton scaffold()
+    copies from templates/checkpoint-bundle-skeleton.json (empty
+    ledger, placeholder author_session, every gate PENDING).
+
+    Exact match on purpose: any edit at all -- a real audit_id, a
+    stamped phase, an extra key -- makes it a real (possibly
+    malformed or half-initialised) bundle, which is validated
+    normally and never waved through as "not a claim".
+    """
+    return bundle == checkpoint_gate.new_bundle(
+        "sha256:000000000000", "example-audit")
+
+
 def _checkpoint_bundle_errors(root, raw):
     """Cross-check raw checkpoint claims against the gate bundle.
 
@@ -956,7 +973,13 @@ def _checkpoint_bundle_errors(root, raw):
     is revalidated and its computed formal verdicts must match the
     raw claims. A bundle present without claims is still validated
     and cross-checked. Legacy result-only checkpoints make no
-    formal claim and need no bundle.
+    formal claim and need no bundle, so the pristine unsealed
+    skeleton scaffold() copies in is ignored for them (already-
+    scaffolded legacy reports validate as written, no manual
+    deletion); but checkpoints carrying content_result/
+    formal_result against that skeleton are a formal claim with
+    no evidence bundle and fail with instructions to initialise
+    a real one.
     """
     errors = []
     entries = _raw_checkpoint_entries(raw)
@@ -975,6 +998,19 @@ def _checkpoint_bundle_errors(root, raw):
         bundle = _load_json(bundle_path)
     except (OSError, ValueError) as exc:
         return [f"cannot read json/checkpoint-bundle.json: {exc}"]
+    if _is_scaffold_skeleton_bundle(bundle):
+        if not any("content_result" in c or "formal_result" in c
+                   for c in entries):
+            return []  # legacy result-only: skeleton is no claim
+        return [
+            "json/checkpoint-bundle.json is still the unsealed "
+            "scaffold skeleton (empty ledger, placeholder "
+            "author_session), but the checkpoints carry "
+            "content_result/formal_result formal claims; "
+            "initialise a real bundle over it (checkpoint_gate.py "
+            "init --force) and record the gates, or remove the "
+            "skeleton and the formal fields for a legacy "
+            "result-only report"]
     bundle_errors, computed = checkpoint_gate.validate_bundle(
         bundle, Path(root))
     errors += [f"checkpoint bundle: {e}" for e in bundle_errors]
