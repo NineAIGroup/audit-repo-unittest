@@ -45,9 +45,9 @@ SCORE_PATTERNS = [
 ]
 COMPARISON_PATTERNS = [
     re.compile(r"cross[- ]repo", re.IGNORECASE),
-    re.compile(r"compar\w*\s+(?:to|with|against)\s+\S+\s+repo",
+    re.compile(r"compar\w*\s+(?:to|with|against)\s+(?:\S+\s+){0,3}repo\b",
                re.IGNORECASE),
-    re.compile(r"(?:higher|lower|better|worse)\s+than\s+\S+\s+repo",
+    re.compile(r"(?:higher|lower|better|worse)\s+than\s+(?:\S+\s+){0,3}repo\b",
                re.IGNORECASE),
     re.compile(r"跨\s*repo\s*(?:比較|对比|對比)"),
 ]
