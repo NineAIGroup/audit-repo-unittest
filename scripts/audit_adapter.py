@@ -255,7 +255,7 @@ def load_config(path):
     if coverage is not None:
         if not isinstance(coverage, dict):
             raise ConfigError("coverage: mapping required")
-        config["_coverage_command"] = _command_of(coverage, "coverage")
+        config["_coverage_command"] = (_command_of(coverage, "coverage") if coverage.get("command") is not None else None)
     else:
         config["_coverage_command"] = None
     working = config.get("working_dir") or "."
