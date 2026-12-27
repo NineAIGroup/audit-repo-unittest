@@ -284,11 +284,14 @@ def run_builtin(root):
                     suite = unittest.defaultTestLoader \
                         .loadTestsFromTestCase(obj)
                     outcome = unittest.TestResult()
+                    # TestSuite.run() clears its test list;
+                    # capture labels before running.
+                    suite_tests = list(_iter_tests(suite))
                     suite.run(outcome)
                     failed = {str(t) for t, _ in
                               outcome.failures + outcome.errors}
                     skipped = {str(t) for t, _ in outcome.skipped}
-                    for test in _iter_tests(suite):
+                    for test in suite_tests:
                         label = f"{rel}::{name}::{test._testMethodName}"
                         status = "failed" if str(test) in failed \
                             else "skipped" if str(test) in skipped \
