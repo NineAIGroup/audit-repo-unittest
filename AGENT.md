@@ -469,12 +469,88 @@ With file and line evidence:
 - Isolation and determinism. Shared state, env mutation without restore,
   temp files without cleanup, fixed sleeps, order dependence, real
   accounts, network.
-- Boundary and error cases. Empty, duplicate, unknown id, malformed,
-  stale, already-done, second run.
+- Boundary and error cases: mandatory probe rows, see
+  "Boundary probes" below. Duplicate, unknown id, stale,
+  already-done and second run stay on this list too.
 - Level honesty. Count how many are unit, integration, end-to-end and
   docs-consistency tests. Mixed levels are fine when labelled. Calling
   integration tests unit coverage is not.
 - Speed. A slow suite gets skipped by humans. Name the slow tests and why.
+
+### Boundary probes
+
+Boundary probing is row-producing work, not a glance at a checklist.
+A generic "empty / malformed" line in a plan is not evidence that any
+boundary was probed. Every trigger shape below gets probe rows in the
+behaviour inventory (template table), including negative results.
+
+Trigger shapes — probe wherever one occurs, however small the code:
+
+- A structured entry point: params, config or payload objects are
+  accepted, merged, defaulted or forwarded.
+- Default, coercion or fallback logic: `or {}`, `or []`, `.get(...)`
+  with a default, `value or fallback`, truthiness checks standing in
+  for presence checks, chained fallbacks.
+- Collection selection or indexing: `[0]`, `next(...)`, `max`/`min`,
+  first-match scans, "latest" / "first" picks.
+- A mapping lookup whose result is then indexed, iterated or fed
+  into another fallback, so a missing or empty value travels.
+
+Falsy matrix — for each structured entry point, probe these six
+equivalence classes separately; do not collapse them into "bad
+input", because coercion code treats them differently:
+
+1. `absent` — the key/argument is not supplied at all.
+2. `explicit_null` — supplied as null/None.
+3. `correct_type_empty` — correct type, empty value (`{}`, `[]`,
+   `""`, `0` where the contract type is that type).
+4. `wrong_type_falsy` — wrong type and falsy, probed per type
+   (empty list, empty dict, empty string, zero, false are separate
+   probes when the entry point could receive each).
+5. `wrong_type_truthy` — wrong type but truthy, so truthiness
+   guards wave it through.
+6. `nested_wrong_shape` — outer shape right, inner value wrong
+   shape (nested mapping/list/scalar where another is expected).
+
+Judging a probe: find the contract source first (spec, README,
+schema, invariant comment, documented error behaviour). If no
+contract source settles what the input should do, mark the row
+`inferred` or `blocked-owner-decision`; never silently treat
+acceptance as correct or as a bug. A wrong-type value being coerced
+to a default is a finding only against a contract that says so, and
+a crash is a finding only against a contract that promises handling
+— record which contract you used, or that none exists.
+
+Empty-collection / fallback cases — for each lookup, index or
+fallback chain, probe separately:
+
+1. `empty_collection` — the collection itself is empty.
+2. `key_absent` — key/match absent from a non-empty collection.
+3. `empty_value` — key present, value empty.
+4. `fallback_exhausted` — every fallback in the chain is exhausted.
+5. Single element present (the degenerate success case).
+6. Multiple elements: ordering and tie behaviour of the pick.
+
+Isolate each fallback: arrange the probe so only the fallback under
+test can save the run; an earlier default masking a later crash is
+the overlapping-guards trap applied to boundaries.
+
+Record format — one row per probe, fields:
+
+`entry | trigger file:line | equivalence class | input shape |
+contract source | observed | existing test evidence |
+disposition (finding / no-finding / blocked-owner-decision)`
+
+A `no-finding` row still writes what was observed; "looked fine"
+without an observed outcome is not a row. The attestation's
+`classes_probed` lists the classes actually probed — a subset of
+the full class list is expected, not a failure — but every
+trigger shape present in the target must have rows for its
+corresponding classes; the attestation only declares the shape,
+and a reviewer checks completeness against these rows. No row
+means not probed: an entry point with no falsy-matrix rows, or a lookup/index/fallback
+with no empty-collection rows, is an unprobed boundary and must be
+reported as such, not assumed covered by a neighbouring probe.
 
 ### Rubric: qualified and unqualified tests
 
@@ -564,6 +640,40 @@ Report requirements:
    before reusing on an unknown repo.
 8. Limits: languages and frameworks actually tried, mutation count and
    scope, what was not run and why.
+
+### Severity anchor: a2-severity-anchor-v1
+
+Severity is assigned against this anchor, version
+`a2-severity-anchor-v1`, not against feel. Record the anchor
+version in the audit record before the audit starts; a baseline and
+any rerun compared with it must carry the same anchor version.
+After a diff, never re-grade a finding's severity to make overlap
+numbers move: changing the anchor requires the adjudicator to
+relabel the affected findings under the new version, or a new
+baseline. A severity changed after seeing the other side is not a
+judgement difference, it is fitting.
+
+Grade by consequence × reachability × evidence gap:
+
+- **P0** — high damage, reachable in normal operation, no test
+  evidence and no compensating guard, and the wrong behaviour is
+  proven (observed) or a guard is demonstrably bypassable.
+- **P1** — high damage and reachable but untested, or excluded
+  from the tested scope; or medium damage with no evidence at all
+  and no compensating guard.
+- **P2** — low-to-medium damage, or partial evidence exists, or a
+  compensating guard exists. A large area with low consequence
+  stays P2; area alone never promotes to P1.
+- **P3** — documentation, naming and other low-risk items.
+
+A coverage-scope finding (an area untested or excluded from scope)
+must fill four basis fields before it may carry a severity:
+`damage`, `reachability`, `evidence_gap`, `compensating_guard`.
+No basis, no severity: an unfilled basis is reported as ungraded,
+not defaulted to P1 because the area is big or to P2 because
+nothing has broken yet. The same four fields are recorded for
+every P0/P1 finding so a second operator can re-derive the grade
+from the anchor instead of guessing the first operator's scale.
 
 ### Scope exclusions and dual reading
 
