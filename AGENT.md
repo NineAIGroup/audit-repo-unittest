@@ -115,18 +115,18 @@ evidence bundle (`scripts/checkpoint_gate.py`, skeleton in
 templates/checkpoint-bundle-skeleton.json) in the experiment folder,
 and the tool, not memory, decides whether a phase may start:
 
-    scripts/checkpoint_gate.py init audit-work/checkpoint-bundle.json \
+    scripts/auditctl.py gate init audit-work/checkpoint-bundle.json \
         --author-session sha256:<12 hex of author session>
-    scripts/checkpoint_gate.py advance audit-work/checkpoint-bundle.json --to plan
+    scripts/auditctl.py gate advance audit-work/checkpoint-bundle.json --to plan
     # ... plan work; stamp the phase end, reviewer reviews ...
-    scripts/checkpoint_gate.py phase audit-work/checkpoint-bundle.json plan --end
-    scripts/checkpoint_gate.py record audit-work/checkpoint-bundle.json \
+    scripts/auditctl.py gate phase audit-work/checkpoint-bundle.json plan --end
+    scripts/auditctl.py gate record audit-work/checkpoint-bundle.json \
         --gate CP-A --content-verdict PASS \
         --reviewer-session sha256:<12 hex of reviewer session> \
         --evidence audit-work/plan.md \
         --check requirement_coverage=pass --check safety=pass \
         --check gate_placement=pass --check fallbacks=pass
-    scripts/checkpoint_gate.py advance audit-work/checkpoint-bundle.json --to setup
+    scripts/auditctl.py gate advance audit-work/checkpoint-bundle.json --to setup
 
 Evidence paths are stored relative to the bundle directory and must
 live inside it, so keep evidence under the experiment folder. The
@@ -136,7 +136,7 @@ fixed per gate in the tool and listed in each checkpoint template),
 then advance. `advance` refuses while the preceding gate computes
 to formal FAIL or PENDING, so setup, core, and deliverable cannot
 be stamped into existence past a failed or skipped gate. After
-CP-D, `checkpoint_gate.py handback <bundle>` stamps handback and
+CP-D, `auditctl.py gate handback <bundle>` stamps handback and
 closes gate records. `validate --require-complete` must pass before
 the report claims any formal gate PASS.
 
@@ -165,7 +165,7 @@ advance and report validation, instead of a paragraph of prose.
 In the report, each CP-A..CP-D checkpoint row carries
 content_result, formal_result, and deviation beside result (result
 equals formal_result). Pack with
-`report_pack.py pack --checkpoint-bundle audit-work/checkpoint-bundle.json --checkpoint-evidence-root audit-work`
+`auditctl.py pack pack --checkpoint-bundle audit-work/checkpoint-bundle.json --checkpoint-evidence-root audit-work`
 so the bundle and its evidence files land in the deliverable;
 validation re-checks the bundle and refuses a formal PASS claim
 without it or against a retrospective bundle. A legacy
@@ -174,14 +174,15 @@ unverified historical record, not a formal gate PASS, and needs
 no bundle; only a formal_result PASS claim backed by a
 revalidated bundle counts as formal. Likewise the pristine
 unsealed skeleton bundle scaffold writes is no formal claim at
-all: initialise a real bundle with checkpoint_gate.py init
+all: initialise a real bundle with auditctl.py gate init
 before recording gates.
 
 Every new bundle also pins the creating tool's identity under
 `tool` (name, version, git commit or null with a reason, a
-source-tree sha256 over scripts/checkpoint_gate.py and
-scripts/report_pack.py, adapter name+version or nulls with a
-reason while there is no adapter layer, and the schema version),
+source-tree sha256 over the whole scripts/ tree (NIN-904;
+editing auditctl or an adapter changes it), adapter name+version
+or nulls with a reason (adapter identity is recorded per run in
+adapter evidence), and the schema version),
 sealed inside the ledger digest. `validate` prints the
 validator's identity beside the bundle's recorded identity,
 refuses a major tool/schema version mismatch with an actionable
@@ -429,7 +430,7 @@ warning fires.
 Using the runner: copy `templates/mutation-config.example.json`, edit
 every value (sandbox path, test command as an argv list, isolated env,
 one entry per mutation with `old` occurring exactly once in `file`), then
-run `python3 scripts/mutation_runner.py your-config.json`. It needs
+run the mutation phase through the adapter/auditctl (`scripts/auditctl.py pytest-adapter mutate --config ...`); direct `mutation_runner.py` invocation warns that it bypasses auditctl preflight. It needs
 Python 3.8+. It first runs the test command unmutated as a baseline
 sanity check; if that fails it records INFRA-ERROR and stops, because
 mutation verdicts on a red baseline mean nothing. Verdicts are SURVIVED
@@ -522,9 +523,9 @@ audits: README.md entry page plus mds/ section files from
 templates/unittest-audit-report/, json/raw.json (full raw record),
 and json/audit-summary.json (auditor decision record with flat typed
 dashboard, six-category provisional score, gate table, and
-DevOps-sufficiency section), validated with scripts/report_pack.py.
+DevOps-sufficiency section), validated with scripts/auditctl.py pack validate.
 Short reports may use templates/report-template.md as a single file
-instead. Run `report_pack.py validate <report-dir>` at the end of
+instead. Run `scripts/auditctl.py pack validate <report-dir>` at the end of
 this phase, before CP-D; legacy json/report.json deliverables still
 validate and pack without --summary. Design rationale, field
 traceability, scoring/cap rules, and fill rules live in

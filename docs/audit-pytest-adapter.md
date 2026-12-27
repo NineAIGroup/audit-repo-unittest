@@ -5,12 +5,12 @@ Stacked after A5a (NIN-882): the Python flow runs on the same
 only. Sample: `evals/sample/audit.yaml`.
 
 ```bash
-scripts/audit_pytest_adapter.py list     --config evals/sample/audit.yaml
-scripts/audit_pytest_adapter.py baseline --config evals/sample/audit.yaml
-scripts/audit_pytest_adapter.py coverage --config evals/sample/audit.yaml
-scripts/audit_pytest_adapter.py mutate   --config evals/sample/audit.yaml
-scripts/audit_pytest_adapter.py pack     --config evals/sample/audit.yaml --out /tmp/pack
-scripts/audit_pytest_adapter.py validate /tmp/pack
+scripts/auditctl.py pytest-adapter list     --config evals/sample/audit.yaml
+scripts/auditctl.py pytest-adapter baseline --config evals/sample/audit.yaml
+scripts/auditctl.py pytest-adapter coverage --config evals/sample/audit.yaml
+scripts/auditctl.py pytest-adapter mutate   --config evals/sample/audit.yaml
+scripts/auditctl.py pytest-adapter pack     --config evals/sample/audit.yaml --out /tmp/pack
+scripts/auditctl.py pytest-adapter validate /tmp/pack
 ```
 
 - **Inventory** is AST-based (`test_*` functions and methods);

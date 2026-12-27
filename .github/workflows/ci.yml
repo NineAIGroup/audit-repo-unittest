@@ -34,17 +34,34 @@ jobs:
         run: |
           python -m coverage report --show-missing || true
           python -m coverage json -o coverage.json
-      - name: Coverage gate (gate/pack+score modules)
-        # Enforced floor 80 (measured 86.6/82.9 locally, py3.12);
-        # target 90 (NIN-880). Raise as coverage improves;
-        # do not lower without reviewer approval.
+      - name: Coverage gate (gate/pack/auditctl/adapter/score)
+        # NIN-904: gate list covers auditctl + adapters, not only
+        # gate/pack; score_rubric.py is require-if-present (gated
+        # automatically once NIN-891 lands, SKIP-ABSENT until then).
+        # Enforced floor stays 80: measured at A6 landing was
+        # checkpoint_gate 86.6 / report_pack 82.9 (py3.12), so a
+        # 90 floor today would fail on known numbers, and the new
+        # modules are unmeasured until this CI run prints them.
+        # --target 90 (mds goal) warns BELOW-TARGET per file;
+        # raise --min to 90 only when a CI run proves every gated
+        # file >= 90. Never lower without reviewer approval.
         run: >-
-          python scripts/coverage_gate.py coverage.json --min 80
+          python scripts/auditctl.py coverage-gate coverage.json
+          --min 80 --target 90
+          --require-if-present scripts/score_rubric.py
           scripts/checkpoint_gate.py scripts/report_pack.py
+          scripts/auditctl.py scripts/audit_state.py
+          scripts/audit_adapter.py
+          scripts/audit_pytest_adapter.py
+          scripts/coverage_gate.py scripts/self_audit_pack.py
       - name: Self-audit pack manifest
         run: >-
-          python scripts/self_audit_pack.py --root .
+          python scripts/auditctl.py self-audit --root .
           --out self-audit-manifest.json
+      - name: Self-audit manifest verifies against the tree
+        run: >-
+          python scripts/auditctl.py self-audit --root .
+          --verify self-audit-manifest.json
       - name: Upload self-audit manifest
         uses: actions/upload-artifact@v4
         with:

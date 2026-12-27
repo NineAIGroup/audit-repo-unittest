@@ -33,9 +33,28 @@ Usage:
       [--evidence PATH ...] [--snapshot-dir DIR] [--json]
   auditctl.py gate <checkpoint_gate.py args...>
   auditctl.py pack <report_pack.py args...>
+  auditctl.py adapter <audit_adapter.py args...>
+  auditctl.py pytest-adapter <audit_pytest_adapter.py args...>
+  auditctl.py discover <audit_discover.py args...>
+  auditctl.py coverage-gate <coverage_gate.py args...>
+  auditctl.py self-audit <self_audit_pack.py args...>
+  auditctl.py [--json] <command> ...
+
+Unified contract (NIN-904, docs/auditctl-contract.md): exit 0 ok,
+1 check/validation FAIL, 2 usage or tampered/corrupt state,
+3 not_implemented / wrapped module absent. With the global
+``--json`` flag before the command, every command prints one JSON
+envelope {"command", "ok", "exit_code", "result", "stderr"} where
+result is the wrapped command's parsed JSON when it emits JSON,
+else its stdout text. Without --json, wrapped output and exit
+codes pass through unchanged (backward compatible). Wrapped
+scripts warn on direct invocation bypassing preflight; auditctl
+sets AUDITCTL_WRAPPED=1 for the commands it runs.
 """
 import argparse
+import contextlib
 import hashlib
+import io
 import json
 import os
 import platform
@@ -244,6 +263,12 @@ def cmd_preflight(args):
         "append_window": args.append_window,
     }
     ok, fingerprint = run_preflight(config)
+    if getattr(args, "receipt", None):
+        # Persist the fingerprint as preflight evidence a later
+        # phase/reviewer can check (NIN-904).
+        Path(args.receipt).write_text(
+            json.dumps(fingerprint, indent=2, sort_keys=True)
+            + "\n")
     if args.json:
         print(json.dumps(fingerprint, indent=2, sort_keys=True))
     else:
@@ -279,8 +304,23 @@ def _delegate(module_name, argv):
     return module.main(argv)
 
 
-def main(argv=None):
-    argv = list(sys.argv[1:] if argv is None else argv)
+# Commands delegated to a sibling module: auditctl name -> module.
+DELEGATES = {
+    "discover": "audit_discover",
+    "adapter": "audit_adapter",
+    "pytest-adapter": "audit_pytest_adapter",
+    "coverage-gate": "coverage_gate",
+    "self-audit": "self_audit_pack",
+}
+# Wrapped commands that accept their own --json; the global
+# envelope flag injects it so result is structured JSON.
+_JSON_INJECT = {"preflight", "discover"} | set(STATE_COMMANDS) \
+    | set(STATE_PHASES)
+
+
+def _dispatch(argv):
+    """Run one auditctl command; returns its exit code."""
+    os.environ["AUDITCTL_WRAPPED"] = "1"
     if argv and argv[0] == "gate":
         return checkpoint_gate.main(argv[1:])
     if argv and argv[0] == "pack":
@@ -288,10 +328,8 @@ def main(argv=None):
     if argv and argv[0] in STATE_COMMANDS:
         import audit_state
         return audit_state.main(argv)
-    if argv and argv[0] == "discover":
-        return _delegate("audit_discover", argv[1:])
-    if argv and argv[0] == "adapter":
-        return _delegate("audit_adapter", argv[1:])
+    if argv and argv[0] in DELEGATES:
+        return _delegate(DELEGATES[argv[0]], argv[1:])
     if argv and argv[0] in STATE_PHASES:
         # A bare phase name runs through the state machine,
         # which records the attempt and reports
@@ -299,6 +337,51 @@ def main(argv=None):
         # with begin/complete.
         import audit_state
         return audit_state.main(["run", argv[0]] + argv[1:])
+    return _preflight_main(argv)
+
+
+def _run_envelope(argv):
+    """Global --json: one envelope, unified exit codes (NIN-904).
+
+    Wrapped stdout that parses as JSON becomes ``result``;
+    otherwise result is the stdout text. Argparse SystemExit
+    (usage error 2, --help 0) is converted, never propagated.
+    Exit codes outside 0/1/2/3 map to 1 with the raw code kept
+    in ``raw_exit_code``.
+    """
+    command = argv[0] if argv else None
+    run_argv = list(argv)
+    if command in _JSON_INJECT and "--json" not in run_argv:
+        run_argv.append("--json")
+    out, err = io.StringIO(), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(err):
+            code = _dispatch(run_argv)
+    except SystemExit as exc:
+        code = exc.code if isinstance(exc.code, int) else 2
+    stdout = out.getvalue()
+    try:
+        result = json.loads(stdout)
+    except ValueError:
+        result = stdout
+    envelope = {"command": command, "ok": code == 0,
+                "exit_code": code if code in (0, 1, 2, 3) else 1,
+                "result": result, "stderr": err.getvalue()}
+    if envelope["exit_code"] != code:
+        envelope["raw_exit_code"] = code
+    print(json.dumps(envelope, indent=2, sort_keys=True))
+    return envelope["exit_code"]
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "--json":
+        return _run_envelope(argv[1:])
+    return _dispatch(argv)
+
+
+def _preflight_main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("preflight",
@@ -323,9 +406,15 @@ def main(argv=None):
     p.add_argument("--append-window", type=float, default=0.2,
                    help="seconds between append samples")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--receipt", default=None, metavar="FILE",
+                   help="also write the fingerprint JSON here "
+                        "as preflight evidence")
     p.set_defaults(func=cmd_preflight)
     sub.add_parser("gate", help="pass through to checkpoint_gate.py")
     sub.add_parser("pack", help="pass through to report_pack.py")
+    for name, module_name in sorted(DELEGATES.items()):
+        sub.add_parser(name,
+                       help=f"pass through to {module_name}.py")
     args = parser.parse_args(argv)
     return args.func(args)
 

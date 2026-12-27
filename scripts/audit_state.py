@@ -23,6 +23,8 @@ State lives in ``<state-dir>/audit-state.json``.  Design rules:
   as ``interrupted`` (appending to history, not editing it) and
   reports the earliest phase that is not done.  Re-running
   ``resume`` when nothing is running is a no-op.
+* Transitions are ordered (NIN-904): ``begin`` refuses while an
+  earlier phase is not done, and records the refused attempt.
 * A phase with no implementation yet reports ``not_implemented``
   explicitly (exit 3) and records the failed attempt; it never
   pretends to have run.  External executors (adapters) drive a
@@ -184,6 +186,22 @@ def begin(state_dir, name):
         return state, "already_done"
     if phase["status"] == "running":
         return state, "already_running"
+    # NIN-904: the state machine owns transition order. A phase
+    # may not begin while an earlier phase is not done; the
+    # refused attempt is recorded, never silently allowed
+    # (out-of-order advance was the seq1 gates-skipped shape).
+    earlier = [p for p in PHASES[:PHASES.index(name)]
+               if state["phases"][p]["status"] != "done"]
+    if earlier:
+        _append_history(state, name, "failed",
+                        {"reason": "out-of-order begin refused; "
+                                   "earlier phase(s) not done: "
+                                   + ", ".join(earlier)})
+        _save(state_dir, state)
+        raise StateError(
+            f"phase {name} cannot begin before "
+            f"{', '.join(earlier)} is done "
+            "(out-of-order begin refused and recorded)")
     phase["status"] = "running"
     phase["started_at"] = _now()
     phase.pop("failure", None)
@@ -383,5 +401,22 @@ def main(argv=None):
     return 1
 
 
+
+def _warn_direct_invocation():
+    """Warn when run directly instead of through auditctl (NIN-904).
+
+    Direct execution bypasses auditctl preflight; it is not a
+    security boundary (the env marker is spoofable), but the
+    bypass must never be silent. auditctl sets AUDITCTL_WRAPPED=1
+    for wrapped commands; importing this module never warns.
+    """
+    import os
+    if os.environ.get("AUDITCTL_WRAPPED") != "1":
+        print("WARNING: direct invocation bypasses auditctl "
+              "preflight; use scripts/auditctl.py (see "
+              "docs/auditctl-contract.md)", file=sys.stderr)
+
+
 if __name__ == "__main__":
+    _warn_direct_invocation()
     sys.exit(main())

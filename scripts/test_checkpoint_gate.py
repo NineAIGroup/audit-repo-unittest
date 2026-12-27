@@ -340,8 +340,15 @@ class ToolIdentityTest(unittest.TestCase):
         self.assertRegex(tool["binary_sha256"], r"^[0-9a-f]{64}$")
         self.assertNotEqual(tool["binary_sha256"],
                             cg.PLACEHOLDER_SHA256)
-        self.assertEqual(tool["source_files"],
-                         list(cg.TOOL_SOURCE_FILES))
+        # NIN-904: whole scripts/ tree, incl. auditctl/adapters.
+        self.assertEqual(
+            tool["source_files"],
+            cg.tool_source_files(cg._toolkit_root()))
+        for rel in ("scripts/auditctl.py",
+                    "scripts/audit_adapter.py",
+                    "scripts/checkpoint_gate.py",
+                    "scripts/report_pack.py"):
+            self.assertIn(rel, tool["source_files"])
         # No adapter layer yet: nulls with a stated reason.
         self.assertIsNone(tool["adapter"]["name"])
         self.assertIsNone(tool["adapter"]["version"])
@@ -364,6 +371,12 @@ class ToolIdentityTest(unittest.TestCase):
             self.assertEqual(before, cg._source_tree_sha256(root))
             gate.write_text("def gate():\n    return 'FAIL'\n")
             self.assertNotEqual(before,
+                                cg._source_tree_sha256(root))
+            # NIN-904: editing a non-gate script (auditctl) also
+            # changes the pinned hash; adding a script does too.
+            changed = cg._source_tree_sha256(root)
+            (root / "scripts" / "auditctl.py").write_text("# ctl\n")
+            self.assertNotEqual(changed,
                                 cg._source_tree_sha256(root))
             # Identity over a non-git copy: commit unknown+reason.
             identity = cg.tool_identity(root)

@@ -27,6 +27,10 @@ scripts/auditctl.py adapter ...   # audit_adapter.py when present (A5a)
 
 ## Guarantees
 
+- **Ordered transitions (NIN-904).** `begin <phase>` refuses
+  while any earlier phase is not done; the refused attempt is
+  recorded in history. Out-of-order advance is not silent.
+
 - **Append-only ledger.** Every attempt (`started`, `completed`,
   `failed`, `interrupted`, `not_implemented`) is appended to a
   sha256 hash chain. Existing entries are never rewritten; a

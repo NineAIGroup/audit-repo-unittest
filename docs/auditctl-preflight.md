@@ -5,6 +5,9 @@ existing scripts instead of rewriting them:
 
 - `auditctl.py gate <args...>` → `checkpoint_gate.py` unchanged
 - `auditctl.py pack <args...>` → `report_pack.py` unchanged
+- unified exit-code/JSON contract and direct-invocation
+  warnings: see `docs/auditctl-contract.md` (NIN-904);
+  `--receipt FILE` persists the fingerprint as evidence
 - `auditctl.py preflight ...` → new fail-closed checks, run before
   a phase starts. Exit 0 only when every check passes or is
   explicitly waived; an environment fingerprint (JSON) is always

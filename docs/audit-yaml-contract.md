@@ -35,10 +35,10 @@ rejected so a typo cannot silently disable a check.
 ## Generic adapter
 
 ```bash
-scripts/audit_adapter.py inventory --config evals/script-harness/audit.yaml
-scripts/audit_adapter.py baseline  --config evals/script-harness/audit.yaml
-scripts/audit_adapter.py pack      --config evals/script-harness/audit.yaml --out /tmp/pack
-scripts/audit_adapter.py validate  /tmp/pack
+scripts/auditctl.py adapter inventory --config evals/script-harness/audit.yaml
+scripts/auditctl.py adapter baseline  --config evals/script-harness/audit.yaml
+scripts/auditctl.py adapter pack      --config evals/script-harness/audit.yaml --out /tmp/pack
+scripts/auditctl.py adapter validate  /tmp/pack
 # after A4b merges, also: scripts/auditctl.py adapter <same args>
 ```
 
