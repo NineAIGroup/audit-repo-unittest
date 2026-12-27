@@ -6,6 +6,8 @@ self_audit_pack at the 80% floor; these tests exercise their
 error paths, CLI mains, and runner branches so the floor is met
 by measured coverage, not by lowering it.
 """
+import copy
+import hashlib
 import io
 import json
 import os
@@ -19,6 +21,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import audit_pytest_adapter as apa
 import coverage_gate
+import score_rubric
 import self_audit_pack
 
 
@@ -441,6 +444,113 @@ class AdapterMainTest(unittest.TestCase):
                 ["list", "--config", str(bad)])
         self.assertEqual(rc, 1)
         self.assertIn("error:", err)
+
+
+class ScoreRubricCoverageTest(unittest.TestCase):
+    """904 gate: score_rubric present in checkout, gated at 80."""
+
+    def setUp(self):
+        root = Path(__file__).resolve().parent.parent
+        self.rubric_path = root / "templates" / "score-rubric.v1.json"
+        self.rubric = json.loads(self.rubric_path.read_text())
+
+    def _payload(self):
+        return {
+            "rubric_version": self.rubric["rubric_version"],
+            "findings": [], "ci_evidence": [{"ref": "ci/run-1"}],
+            "categories": [
+                {"id": c["id"], "ledger": [],
+                 "evidence": f"pack/{c['id']}.log"}
+                for c in self.rubric["categories"]]}
+
+    def test_validate_evidence_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "ev.log"
+            f.write_text("evidence\n")
+            digest = hashlib.sha256(f.read_bytes()).hexdigest()
+            out = score_rubric.validate_evidence(
+                {"ref": "ev", "path": str(f), "sha256": digest},
+                "x")
+            self.assertEqual(out["sha256_verified"], digest)
+            with self.assertRaises(score_rubric.ScoreError):
+                score_rubric.validate_evidence(
+                    {"ref": "ev", "path": str(f),
+                     "sha256": "0" * 64}, "x")
+            with self.assertRaises(score_rubric.ScoreError):
+                score_rubric.validate_evidence(
+                    {"ref": "ev", "path": str(Path(tmp) / "no")},
+                    "x")
+            with self.assertRaises(score_rubric.ScoreError):
+                score_rubric.validate_evidence("  ", "x")
+            with self.assertRaises(score_rubric.ScoreError):
+                score_rubric.validate_evidence({}, "x")
+            with self.assertRaises(score_rubric.ScoreError):
+                score_rubric._num(True, "n")
+
+    def test_validate_rubric_errors(self):
+        with self.assertRaises(score_rubric.ScoreError):
+            score_rubric.validate_rubric([])
+        for mutate in (
+                lambda r: r.pop("categories"),
+                lambda r: r["categories"].append(
+                    dict(r["categories"][0])),
+                lambda r: r["categories"][0].update(weight=0),
+                lambda r: r["categories"][0].pop("deduction_rules"),
+                lambda r: r["categories"][0]["deduction_rules"]
+                .append(dict(
+                    r["categories"][0]["deduction_rules"][0])),
+                lambda r: r["categories"][0]["deduction_rules"][0]
+                .update(cap=0),
+                lambda r: r["categories"][0].pop("anchors", None),
+        ):
+            rubric = copy.deepcopy(self.rubric)
+            mutate(rubric)
+            with self.assertRaises(score_rubric.ScoreError):
+                score_rubric.validate_rubric(rubric)
+
+    def test_derive_and_compute_errors(self):
+        with self.assertRaises(score_rubric.ScoreError):
+            score_rubric.derive_gate_inputs({})
+        with self.assertRaises(score_rubric.ScoreError):
+            score_rubric.derive_gate_inputs(
+                {"findings": [{}], "ci_evidence": []})
+        with self.assertRaises(score_rubric.ScoreError):
+            score_rubric.derive_gate_inputs(
+                {"findings": [], "ci_evidence": "x"})
+        with self.assertRaises(score_rubric.ScoreError):
+            score_rubric.compute_score(self.rubric, [])
+        payload = self._payload()
+        payload["categories"].append(
+            dict(payload["categories"][0]))
+        with self.assertRaises(score_rubric.ScoreError):
+            score_rubric.compute_score(self.rubric, payload)
+        payload = self._payload()
+        payload["categories"][0] = {"ledger": []}
+        with self.assertRaises(score_rubric.ScoreError):
+            score_rubric.compute_score(self.rubric, payload)
+
+    def test_main_success_and_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            inp = Path(tmp) / "in.json"
+            inp.write_text(json.dumps(self._payload()))
+            out_file = Path(tmp) / "score.json"
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = score_rubric.main(
+                    ["--rubric", str(self.rubric_path),
+                     "--input", str(inp),
+                     "--out", str(out_file)])
+            self.assertEqual(rc, 0)
+            self.assertEqual(
+                json.loads(out_file.read_text())
+                ["overall_score_100"], 100.0)
+            err = io.StringIO()
+            with redirect_stderr(err):
+                rc = score_rubric.main(
+                    ["--rubric", str(self.rubric_path),
+                     "--input", str(Path(tmp) / "nope.json")])
+            self.assertEqual(rc, 2)
+            self.assertIn("ERROR", err.getvalue())
 
 
 if __name__ == "__main__":
