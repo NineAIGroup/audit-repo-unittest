@@ -251,6 +251,68 @@ class PreflightTest(unittest.TestCase):
         self.assertIn("environment fingerprint:", out.getvalue())
         self.assertIn("preflight:", out.getvalue())
 
+    def test_json_envelope_unifies_exit_and_result(self):
+        # NIN-904 contract: one envelope, exit 0/1/2/3.
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = auditctl.main([
+                "--json", "preflight",
+                "--author-session", AUTHOR,
+                "--reviewer-session", REVIEWER,
+                "--target-python", CURRENT,
+                "--repo", str(self.repo), "--append-window", "0"])
+        envelope = json.loads(out.getvalue())
+        self.assertEqual(envelope["command"], "preflight")
+        self.assertEqual(envelope["exit_code"], rc)
+        self.assertIn(rc, (0, 1))
+        self.assertEqual(envelope["ok"], rc == 0)
+        # Preflight fingerprint arrives as structured result.
+        self.assertIn(envelope["result"]["result"],
+                      ("PASS", "FAIL"))
+
+    def test_json_envelope_usage_error_is_exit_2(self):
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = auditctl.main(["--json", "gate"])
+        self.assertEqual(rc, 2)
+        envelope = json.loads(out.getvalue())
+        self.assertEqual(envelope["exit_code"], 2)
+        self.assertFalse(envelope["ok"])
+
+    def test_preflight_receipt_written(self):
+        receipt = self.root / "preflight.json"
+        rc = auditctl.main([
+            "preflight", "--author-session", AUTHOR,
+            "--reviewer-session", REVIEWER,
+            "--target-python", CURRENT,
+            "--repo", str(self.repo), "--append-window", "0",
+            "--json", "--receipt", str(receipt)])
+        self.assertIn(rc, (0, 1))
+        fingerprint = json.loads(receipt.read_text())
+        self.assertIn(fingerprint["result"], ("PASS", "FAIL"))
+        self.assertTrue(fingerprint["checks"])
+
+    def test_direct_invocation_warns_bypassing_preflight(self):
+        script = (Path(__file__).resolve().parent
+                  / "checkpoint_gate.py")
+        env = {"PATH": os.environ.get("PATH", "")}
+        out = subprocess.run(
+            [sys.executable, str(script), "--help"],
+            capture_output=True, text=True, env=env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("bypasses auditctl preflight", out.stderr)
+        # Through auditctl: no warning.
+        ctl = Path(__file__).resolve().parent / "auditctl.py"
+        out = subprocess.run(
+            [sys.executable, str(ctl), "gate", "--help"],
+            capture_output=True, text=True, env=env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertNotIn("bypasses auditctl preflight", out.stderr)
+
     def test_gate_and_pack_passthrough_help(self):
         script = Path(__file__).resolve().parent / "auditctl.py"
         for sub in ("gate", "pack"):

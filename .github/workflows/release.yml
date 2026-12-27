@@ -1,0 +1,67 @@
+name: Release
+
+# NIN-904: a release tag must not publish without a self-audit
+# pack. This workflow is the only release path: it re-runs the
+# full test suite + coverage gate on the tagged tree, builds the
+# self-audit manifest, verifies it against the tree, and only
+# then creates the GitHub release with the manifest attached.
+# A bare tag with no green run of this workflow is not a release.
+# (Tag creation itself is a repo-settings control: restrict tag
+# creation / require status checks in branch+tag protection;
+# that setting cannot be expressed in this file.)
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install coverage (CI only; toolkit is stdlib-only)
+        run: python -m pip install "coverage>=7,<8"
+      - name: Run all tests under coverage
+        run: >-
+          python -m coverage run --source=scripts
+          -m unittest discover -s scripts -p 'test_*.py' -v
+      - name: Coverage report
+        if: always()
+        run: |
+          python -m coverage report --show-missing || true
+          python -m coverage json -o coverage.json
+      - name: Coverage gate (same list/floor as CI, NIN-904)
+        run: >-
+          python scripts/auditctl.py coverage-gate coverage.json
+          --min 80 --target 90
+          --require-if-present scripts/score_rubric.py
+          scripts/checkpoint_gate.py scripts/report_pack.py
+          scripts/auditctl.py scripts/audit_state.py
+          scripts/audit_adapter.py
+          scripts/audit_pytest_adapter.py
+          scripts/coverage_gate.py scripts/self_audit_pack.py
+      - name: Build self-audit manifest (required for release)
+        run: >-
+          python scripts/auditctl.py self-audit --root .
+          --out self-audit-manifest.json
+      - name: Verify manifest against the tagged tree
+        run: >-
+          python scripts/auditctl.py self-audit --root .
+          --verify self-audit-manifest.json
+      - name: Record manifest sha256
+        run: sha256sum self-audit-manifest.json | tee manifest.sha256
+      - name: Publish release with self-audit pack attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s self-audit-manifest.json
+          gh release create "${GITHUB_REF_NAME}" \
+            self-audit-manifest.json manifest.sha256 \
+            --title "${GITHUB_REF_NAME}" \
+            --notes "Self-audit manifest attached; verify with: python3 scripts/auditctl.py self-audit --root . --verify self-audit-manifest.json"

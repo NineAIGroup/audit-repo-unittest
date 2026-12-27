@@ -253,5 +253,22 @@ def main() -> int:
     return 0
 
 
+
+def _warn_direct_invocation():
+    """Warn when run directly instead of through auditctl (NIN-904).
+
+    Direct execution bypasses auditctl preflight; it is not a
+    security boundary (the env marker is spoofable), but the
+    bypass must never be silent. auditctl sets AUDITCTL_WRAPPED=1
+    for wrapped commands; importing this module never warns.
+    """
+    import os
+    if os.environ.get("AUDITCTL_WRAPPED") != "1":
+        print("WARNING: direct invocation bypasses auditctl "
+              "preflight; use scripts/auditctl.py (see "
+              "docs/auditctl-contract.md)", file=sys.stderr)
+
+
 if __name__ == "__main__":
+    _warn_direct_invocation()
     sys.exit(main())

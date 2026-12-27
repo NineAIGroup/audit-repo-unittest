@@ -66,8 +66,7 @@ Run discover first; it declares what can actually be measured
 for a repo and reports unsupported dimensions as `not_checked`
 with a reason instead of estimating:
 
-    scripts/audit_discover.py --repo path/to/repo
-    # after A4b merges, also: scripts/auditctl.py discover --repo path/to/repo
+    scripts/auditctl.py discover --repo path/to/repo
 
 Supported adapters:
 
@@ -123,15 +122,16 @@ On conflict, audit-summary.json wins for decision numbers and
 raw.json wins for raw evidence. Scaffold, fill, then validate the
 whole folder before the deliverable checkpoint:
 
-    scripts/checkpoint_gate.py init audit-work/checkpoint-bundle.json \
+    scripts/auditctl.py gate init audit-work/checkpoint-bundle.json \
         --author-session sha256:<12 hex>
-    scripts/report_pack.py scaffold --out unittest-audit-report
-    scripts/report_pack.py validate unittest-audit-report
-    scripts/report_pack.py pack --md-dir mds --json raw.json \
+    scripts/auditctl.py pack scaffold --out unittest-audit-report
+    scripts/auditctl.py pack validate unittest-audit-report
+    scripts/auditctl.py pack pack --md-dir mds --json raw.json \
         --summary audit-summary.json --readme README.md --out unittest-audit-report
 
 Checkpoint gates CP-A..CP-D are enforced with
-scripts/checkpoint_gate.py: a hash-chained evidence bundle records
+scripts/auditctl.py gate (wrapping checkpoint_gate.py; direct
+script invocation warns that it bypasses auditctl preflight): a hash-chained evidence bundle records
 phase stamps, independent reviewer sessions, required checklist
 items, and evidence hashes; advancing to the next phase is refused
 until the preceding gate computes to formal PASS, and report

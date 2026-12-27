@@ -284,11 +284,14 @@ def run_builtin(root):
                     suite = unittest.defaultTestLoader \
                         .loadTestsFromTestCase(obj)
                     outcome = unittest.TestResult()
+                    # TestSuite.run() clears its test list;
+                    # capture labels before running.
+                    suite_tests = list(_iter_tests(suite))
                     suite.run(outcome)
                     failed = {str(t) for t, _ in
                               outcome.failures + outcome.errors}
                     skipped = {str(t) for t, _ in outcome.skipped}
-                    for test in _iter_tests(suite):
+                    for test in suite_tests:
                         label = f"{rel}::{name}::{test._testMethodName}"
                         status = "failed" if str(test) in failed \
                             else "skipped" if str(test) in skipped \
@@ -618,5 +621,22 @@ def main(argv=None):
         raise
 
 
+
+def _warn_direct_invocation():
+    """Warn when run directly instead of through auditctl (NIN-904).
+
+    Direct execution bypasses auditctl preflight; it is not a
+    security boundary (the env marker is spoofable), but the
+    bypass must never be silent. auditctl sets AUDITCTL_WRAPPED=1
+    for wrapped commands; importing this module never warns.
+    """
+    import os
+    if os.environ.get("AUDITCTL_WRAPPED") != "1":
+        print("WARNING: direct invocation bypasses auditctl "
+              "preflight; use scripts/auditctl.py (see "
+              "docs/auditctl-contract.md)", file=sys.stderr)
+
+
 if __name__ == "__main__":
+    _warn_direct_invocation()
     sys.exit(main())

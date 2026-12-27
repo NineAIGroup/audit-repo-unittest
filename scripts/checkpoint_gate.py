@@ -83,8 +83,10 @@ fabrication limit above).
 Tool identity (A7): every new bundle records which tool created it
 under `tool`: name, version, git commit (or null with a reason when
 the toolkit is not a git checkout), a deterministic source-tree
-sha256 over the gate/validate source files, adapter name+version
-(null with a reason while there is no adapter layer), and the
+sha256 over the whole scripts/ tree (NIN-904: every shipped
+script, not only gate/pack, so editing auditctl or an adapter
+changes the hash), adapter name+version (null with a reason;
+adapter identity is recorded in adapter evidence), and the
 bundle schema version. The identity block is inside the ledger
 state digest, so editing or stripping it after sealing breaks
 validation. `validate` prints the validator's own identity and the
@@ -113,15 +115,18 @@ from pathlib import Path
 SCHEMA_VERSION = "checkpoint-gate/1.0"
 TOOL_NAME = "audit-repo-unittest"
 TOOL_VERSION = "1.0.0"
-# The source files whose content decides gate/validate behaviour.
-# The recorded binary_sha256 is a source-tree hash over exactly
-# these files (there is no compiled binary); changing one line of
-# gate logic changes it.
+# NIN-904: the recorded binary_sha256 is a source-tree hash over
+# the WHOLE scripts/ tree (there is no compiled binary). Hashing
+# only checkpoint_gate.py + report_pack.py left auditctl/adapter
+# edits invisible to the pinned identity. Discovery is dynamic
+# (see tool_source_files) so a new script is hashed automatically;
+# TOOL_SOURCE_FILES is kept as the minimum core that must exist.
 TOOL_SOURCE_FILES = ("scripts/checkpoint_gate.py",
                      "scripts/report_pack.py")
-ADAPTER_NONE_REASON = ("no adapter layer in this toolkit yet; "
-                       "gate logic is checkpoint_gate.py + "
-                       "report_pack.py")
+TOOL_SOURCE_DIR = "scripts"
+ADAPTER_NONE_REASON = ("adapter identity is recorded per run in "
+                       "adapter evidence, not in the bundle; the "
+                       "bundle pins the whole scripts/ tree")
 PLACEHOLDER_SHA256 = "0" * 64
 GATES = ["CP-A", "CP-B", "CP-C", "CP-D"]
 PHASES = ["plan", "setup", "core", "deliverable"]
@@ -182,7 +187,37 @@ def _toolkit_root():
     return Path(__file__).resolve().parent.parent
 
 
-def _source_tree_sha256(root, relpaths=TOOL_SOURCE_FILES):
+def tool_source_files(root):
+    """Sorted relpaths of every file under root/scripts/.
+
+    Whole tree (NIN-904), excluding bytecode caches. Symlinked
+    files are listed (and hash as MISSING in _source_tree_sha256
+    when they resolve outside root); symlinked directories are
+    not descended into.
+    """
+    root = Path(root).resolve()
+    base = root / TOOL_SOURCE_DIR
+    found = []
+    if base.is_dir() and not base.is_symlink():
+        stack = [base]
+        while stack:
+            current = stack.pop()
+            for entry in sorted(current.iterdir(),
+                                  key=lambda p: p.name):
+                if entry.name == "__pycache__":
+                    continue
+                if entry.is_dir() and not entry.is_symlink():
+                    stack.append(entry)
+                elif entry.suffix != ".pyc":
+                    found.append(
+                        entry.relative_to(root).as_posix())
+    for rel in TOOL_SOURCE_FILES:
+        if rel not in found:
+            found.append(rel)
+    return sorted(found)
+
+
+def _source_tree_sha256(root, relpaths=None):
     """Deterministic hash over the named source files under root.
 
     Content only: sorted relative paths plus each file's sha256,
@@ -191,6 +226,8 @@ def _source_tree_sha256(root, relpaths=TOOL_SOURCE_FILES):
     marker instead of silently following it.
     """
     root = Path(root).resolve()
+    if relpaths is None:
+        relpaths = tool_source_files(root)
     h = hashlib.sha256()
     for rel in sorted(relpaths):
         target = (root / rel).resolve()
@@ -223,8 +260,8 @@ def _git_identity(root):
                 or not GIT_COMMIT_RE.fullmatch(commit):
             return None, "git rev-parse HEAD failed", None
         status = subprocess.run(
-            ["git", "-C", str(root), "status", "--porcelain", "--"]
-            + list(TOOL_SOURCE_FILES),
+            ["git", "-C", str(root), "status", "--porcelain", "--",
+             TOOL_SOURCE_DIR],
             capture_output=True, text=True, timeout=5)
         dirty = bool(status.stdout.strip()) \
             if status.returncode == 0 else None
@@ -246,8 +283,9 @@ def tool_identity(root=None):
     changes the stat key and recomputes.
     """
     root = Path(root) if root is not None else _toolkit_root()
+    source_files = tool_source_files(root)
     stats = []
-    for rel in TOOL_SOURCE_FILES:
+    for rel in source_files:
         try:
             st = (root / rel).stat()
             stats.append((rel, st.st_mtime_ns, st.st_size))
@@ -277,8 +315,9 @@ def tool_identity(root=None):
             "git_commit": commit,
             "git_commit_reason": reason,
             "git_dirty": dirty,
-            "binary_sha256": _source_tree_sha256(root),
-            "source_files": list(TOOL_SOURCE_FILES),
+            "binary_sha256": _source_tree_sha256(
+                root, source_files),
+            "source_files": source_files,
             "adapter": {"name": None, "version": None,
                         "reason": ADAPTER_NONE_REASON},
             "schema_version": SCHEMA_VERSION,
@@ -304,7 +343,9 @@ def skeleton_tool_identity():
                               "init"),
         "git_dirty": None,
         "binary_sha256": PLACEHOLDER_SHA256,
-        "source_files": list(TOOL_SOURCE_FILES),
+        # Placeholder marker only; a real bundle lists every
+        # file under scripts/ (tool_source_files).
+        "source_files": [TOOL_SOURCE_DIR + "/"],
         "adapter": {"name": None, "version": None,
                     "reason": ADAPTER_NONE_REASON},
         "schema_version": SCHEMA_VERSION,
@@ -685,11 +726,12 @@ def _tool_identity_checks(data):
                     for s in source_files)):
         errors.append(f"tool.source_files must be a non-empty list "
                       f"of paths, got {source_files!r}")
-    elif source_files != list(TOOL_SOURCE_FILES):
-        warnings.append(f"bundle tool.source_files "
-                        f"{source_files!r} differ from this "
-                        f"validator's {list(TOOL_SOURCE_FILES)!r}; "
-                        "hash coverage differs")
+    elif source_files != tool_source_files(_toolkit_root()):
+        warnings.append(
+            "bundle tool.source_files differ from this "
+            "validator's whole-scripts-tree list; hash coverage "
+            "differs (pre-NIN-904 bundles hashed only "
+            "checkpoint_gate.py + report_pack.py)")
     adapter = tool.get("adapter")
     if not isinstance(adapter, dict):
         errors.append(f"tool.adapter must be an object, got "
@@ -1178,5 +1220,22 @@ def main(argv=None):
     return args.func(args)
 
 
+
+def _warn_direct_invocation():
+    """Warn when run directly instead of through auditctl (NIN-904).
+
+    Direct execution bypasses auditctl preflight; it is not a
+    security boundary (the env marker is spoofable), but the
+    bypass must never be silent. auditctl sets AUDITCTL_WRAPPED=1
+    for wrapped commands; importing this module never warns.
+    """
+    import os
+    if os.environ.get("AUDITCTL_WRAPPED") != "1":
+        print("WARNING: direct invocation bypasses auditctl "
+              "preflight; use scripts/auditctl.py (see "
+              "docs/auditctl-contract.md)", file=sys.stderr)
+
+
 if __name__ == "__main__":
+    _warn_direct_invocation()
     sys.exit(main())

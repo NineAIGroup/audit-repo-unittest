@@ -8,13 +8,12 @@
     "git_dirty": null,
     "binary_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
     "source_files": [
-      "scripts/checkpoint_gate.py",
-      "scripts/report_pack.py"
+      "scripts/"
     ],
     "adapter": {
       "name": null,
       "version": null,
-      "reason": "no adapter layer in this toolkit yet; gate logic is checkpoint_gate.py + report_pack.py"
+      "reason": "adapter identity is recorded per run in adapter evidence, not in the bundle; the bundle pins the whole scripts/ tree"
     },
     "schema_version": "checkpoint-gate/1.0"
   },

@@ -19,6 +19,16 @@ class AuditStateTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def advance_to(self, phase):
+        """Complete every phase before ``phase`` (ordered begin)."""
+        for name in audit_state.PHASES:
+            if name == phase:
+                return
+            if name == "init":
+                continue
+            audit_state.begin(self.dir, name)
+            audit_state.complete(self.dir, name)
+
     def file_hash(self):
         return hashlib.sha256(
             audit_state.state_path(self.dir).read_bytes()).hexdigest()
@@ -58,8 +68,13 @@ class AuditStateTest(unittest.TestCase):
             "import sys, time;"
             f"sys.path.insert(0, {str(Path(__file__).resolve().parent)!r});"
             "import audit_state;"
-            f"audit_state.begin({str(self.dir)!r}, 'baseline');"
-            "time.sleep(60)"
+            + ("audit_state.begin(%r, 'discover');"
+               "audit_state.complete(%r, 'discover');"
+               "audit_state.begin(%r, 'inventory');"
+               "audit_state.complete(%r, 'inventory');"
+               "audit_state.begin(%r, 'baseline');"
+               % ((str(self.dir),) * 5))
+            + "time.sleep(60)"
         )
         proc = subprocess.Popen([sys.executable, "-c", code])
         try:
@@ -99,6 +114,7 @@ class AuditStateTest(unittest.TestCase):
 
     def test_failed_attempt_is_saved(self):
         audit_state.init(self.dir)
+        self.advance_to("coverage")
         audit_state.begin(self.dir, "coverage")
         audit_state.fail(self.dir, "coverage", "tool missing")
         state = audit_state.load(self.dir)
@@ -133,6 +149,7 @@ class AuditStateTest(unittest.TestCase):
 
     def test_history_edit_breaks_chain(self):
         audit_state.init(self.dir)
+        self.advance_to("inventory")
         audit_state.begin(self.dir, "inventory")
         path = audit_state.state_path(self.dir)
         state = json.loads(path.read_text(encoding="utf-8"))
@@ -150,6 +167,22 @@ class AuditStateTest(unittest.TestCase):
             audit_state.complete(self.dir, "score")
         state = audit_state.load(self.dir)
         self.assertEqual(state["history"][-1]["event"], "failed")
+
+    def test_out_of_order_begin_refused_and_recorded(self):
+        # NIN-904: begin may not skip earlier phases.
+        audit_state.init(self.dir)
+        with self.assertRaises(audit_state.StateError):
+            audit_state.begin(self.dir, "baseline")
+        state = audit_state.load(self.dir)
+        self.assertEqual(state["phases"]["baseline"]["status"],
+                         "pending")
+        last = state["history"][-1]
+        self.assertEqual(last["event"], "failed")
+        self.assertIn("out-of-order", last["detail"]["reason"])
+        # In-order begin still works after the refusal.
+        self.advance_to("baseline")
+        _, result = audit_state.begin(self.dir, "baseline")
+        self.assertEqual(result, "started")
 
     def test_cli_round_trip(self):
         self.assertEqual(audit_state.main(
