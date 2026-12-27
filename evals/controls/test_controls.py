@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 class TestControls(unittest.TestCase):
     def test_ten_defects_each_occur_once(self):
         defects = json.loads((HERE / "defects.json").read_text())
-        self.assertEqual(defects["status"], "PENDING_HUMAN_CONFIRMATION")
+        self.assertEqual(defects["status"], "HUMAN_CONFIRMED")
         self.assertEqual(len(defects["defects"]), 10)
         app = (HERE / "app.py").read_text()
         for d in defects["defects"]:

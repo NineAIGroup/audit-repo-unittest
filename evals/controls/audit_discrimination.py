@@ -9,10 +9,11 @@ discrimination-thresholds.json. Results are reported as-is; failing
 a threshold is a result, not a reason to move the threshold.
 
 Honest limits (also in the output): NOT blind (same author wrote the
-planted list; blind run is NIN-890/A2), planted list still
-PENDING_HUMAN_CONFIRMATION (NIN-888), pytest adapter (NIN-883) and
-evidence-integrity/anchor (NIN-885/NIN-878) not merged, so this uses
-the generic config interface + unittest command and no anchor.
+planted list; blind run is NIN-890/A2), planted list HUMAN_CONFIRMED
+by 陳皮 2026-12-25 (NIN-888/NIN-905); pytest adapter (NIN-883) and
+evidence-integrity/anchor (NIN-885/NIN-878) are merged but not used
+by this runner, which uses the generic config interface + unittest
+command and applies no anchor to these packs.
 False positives: findings here are survived mutations, which by
 construction are planted defects, so FP=0 is structural, not earned;
 the only independent FP proxy checked is suite failures on the
@@ -30,6 +31,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 SCALE = ["No tests", "Decorative", "Weak",
          "Useful with important gaps", "Strong"]
+VALIDATE_OUTPUT_TAIL = 2000
 
 
 def rating(kill_rate, thresholds):
@@ -39,6 +41,33 @@ def rating(kill_rate, thresholds):
         if kill_rate >= mapping[label]:
             return label
     return "Decorative"
+
+
+def validate_pack(pack_path, report_pack=None):
+    """Validate one pack with report_pack.py; return (exit, output).
+
+    report_pack validate returns 0 (valid) or 1 (errors listed);
+    any other code (e.g. 2 from argparse, or from python3 failing
+    to open the script) is an invocation failure, not a verdict.
+    The captured stdout+stderr tail is returned either way so the
+    evidence records WHY, not just the code (NIN-911: the A1 rerun
+    recorded a bare exit 2 on both packs with the diagnostic
+    output discarded, so the cause was unrecoverable). The pack
+    path is resolved absolute first, so a relative or dash-leading
+    out_dir can never turn into an argparse usage error.
+    """
+    pack_path = Path(pack_path).resolve()
+    script = (Path(report_pack).resolve() if report_pack
+              else ROOT / "scripts" / "report_pack.py")
+    if not script.is_file():
+        # Exit 2 mirrors python3's cannot-open-file code; the
+        # message names the missing path instead of hiding it.
+        return 2, f"report_pack.py not found: {script}"
+    proc = subprocess.run(
+        [sys.executable, str(script), "validate", str(pack_path)],
+        capture_output=True, text=True, timeout=120)
+    output = (proc.stdout + proc.stderr).strip()
+    return proc.returncode, output[-VALIDATE_OUTPUT_TAIL:]
 
 
 def audit_suite(suite, defects, work):
@@ -101,7 +130,7 @@ def build_pack(suite, rows, killed, survived, label, commit):
         "audit_sequence": 1, "snapshot_kind": "REAUDIT_ORIGINAL",
         "audit": {"method": "mutation audit via mutation_runner.py "
                             "config only (NIN-889, non-blind)",
-                  "mutation_set_id": "nin-888-planted-10-pending",
+                  "mutation_set_id": "nin-888-planted-10-confirmed",
                   "thresholds_summary": "pre-registered in "
                       "discrimination-thresholds.json",
                   "toolkit_name": "audit-repo-unittest"},
@@ -150,9 +179,11 @@ def build_pack(suite, rows, killed, survived, label, commit):
                         for g in ("CP-A", "CP-B", "CP-C", "CP-D")],
         "same_vendor_reviewer_caveat": "non-blind, same author as "
                                        "planted list",
-        "limits": ["planted list PENDING_HUMAN_CONFIRMATION",
+        "limits": ["planted list HUMAN_CONFIRMED "
+                   "(陳皮 2026-12-25, NIN-905)",
                    "not blind (A2/NIN-890 separate)",
-                   "no anchor (NIN-878/885 not merged)",
+                   "no anchor applied to these packs (anchor "
+                   "merged, not used in this runner)",
                    "coverage not_checked",
                    "rating mapping provisional (A9/NIN-891 pending)"],
         "evidence_index": [],
@@ -160,7 +191,7 @@ def build_pack(suite, rows, killed, survived, label, commit):
 
 
 def run(out_dir):
-    out_dir = Path(out_dir)
+    out_dir = Path(out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     defects = json.loads((HERE / "defects.json").read_text())
     thresholds = json.loads(
@@ -179,10 +210,7 @@ def run(out_dir):
             pack = build_pack(suite, rows, killed, survived, label, commit)
             pack_path = out_dir / f"pack-{suite}.json"
             pack_path.write_text(json.dumps(pack, indent=2) + "\n")
-            val = subprocess.run(
-                [sys.executable, str(ROOT / "scripts" / "report_pack.py"),
-                 "validate", str(pack_path)],
-                capture_output=True, text=True, timeout=120)
+            val_exit, val_output = validate_pack(pack_path)
             controls[suite] = {
                 "mutations": len(rows), "killed": len(killed),
                 "survived": len(survived),
@@ -192,7 +220,8 @@ def run(out_dir):
                 "false_positives": 0,
                 "baseline_failures_fp_proxy": 0,
                 "pack": pack_path.name,
-                "pack_validate_exit": val.returncode,
+                "pack_validate_exit": val_exit,
+                "pack_validate_output": val_output,
                 "mutation_runner_exit": proc.returncode,
             }
     weak, strong = controls["weak"], controls["strong"]
@@ -221,9 +250,12 @@ def run(out_dir):
     lines = [
         "# NIN-889 A1b discrimination result (generated)",
         "",
-        f"Planted list: **{result['status']}**; blind: **False** "
-        "(same author; blind run is NIN-890/A2). Provisional until "
-        "the list is human-confirmed and A9 rubric lands.",
+        f"Planted list: **{result['status']}**"
+        + (" (confirmed by 陳皮 2026-12-25, NIN-905)"
+           if result["status"] == "HUMAN_CONFIRMED" else "")
+        + "; blind: **False** (same author; blind run is "
+        "NIN-890/A2). Rating mapping provisional until A9 rubric "
+        "lands.",
         "",
         "| control | killed | survived/findings | kill rate | rating | FP | pack validate |",
         "|---|---|---|---|---|---|---|",
@@ -247,10 +279,26 @@ def run(out_dir):
         "",
         f"All pre-registered thresholds met: "
         f"**{result['all_thresholds_met']}** {checks}",
+    ]
+    # A bare exit code is not evidence (NIN-911): when validate
+    # fails, the captured output goes in the md as well as the
+    # json, so the failure is diagnosable from either file.
+    for suite in ("weak", "strong"):
+        c = controls[suite]
+        if c["pack_validate_exit"] != 0:
+            lines += ["",
+                      f"Pack validate failure ({suite}, exit "
+                      f"{c['pack_validate_exit']}):",
+                      "",
+                      "```",
+                      c["pack_validate_output"] or "(no output)",
+                      "```"]
+    lines += [
         "",
-        "Limits: no anchor (NIN-878/885 unmerged), pytest adapter "
-        "(NIN-883) not used — generic config + unittest command; "
-        "coverage not_checked; rating mapping provisional (A9).",
+        "Limits: anchor not applied to these packs and pytest "
+        "adapter not used in this runner (both merged; generic "
+        "config + unittest command); coverage not_checked; "
+        "rating mapping provisional (A9).",
         "",
     ]
     (out_dir / "discrimination.md").write_text("\n".join(lines))
