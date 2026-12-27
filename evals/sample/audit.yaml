@@ -1,0 +1,14 @@
+version: 1
+adapter: auto
+working_dir: .
+timeout: 120
+env_allowlist: [PATH, LANG]
+test:
+  command: [python3, -m, pytest, -q]
+coverage:
+  artifact: coverage.json
+  format: coverage-json
+mutations:
+  - file: calc.py
+    find: "return a + b"
+    replace: "return a - b"

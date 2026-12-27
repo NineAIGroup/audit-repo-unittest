@@ -1,0 +1,25 @@
+✔ B1 subtotal sums price*qty (2.66632ms)
+✔ B2 SAVE10 gives 10% off (0.282564ms)
+✔ B3 unknown or missing code gives no discount (0.158588ms)
+✔ B4 shipping fee below threshold, free at/above 100 (0.140391ms)
+✔ B5 empty cart shipping is 0 (0.459149ms)
+✔ B6 tax is 8% rounded to cents (0.155624ms)
+✔ total combines discount, shipping and tax (0.323044ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 489.343171
+ℹ start of coverage report
+ℹ ----------------------------------------------------------
+ℹ file      | line % | branch % | funcs % | uncovered lines
+ℹ ----------------------------------------------------------
+ℹ src       |        |          |         | 
+ℹ  cart.js  | 100.00 |   100.00 |  100.00 | 
+ℹ ----------------------------------------------------------
+ℹ all files | 100.00 |   100.00 |  100.00 | 
+ℹ ----------------------------------------------------------
+ℹ end of coverage report
