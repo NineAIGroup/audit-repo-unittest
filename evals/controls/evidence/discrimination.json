@@ -1,0 +1,54 @@
+{
+  "status": "PENDING_HUMAN_CONFIRMATION",
+  "blind": false,
+  "controls": {
+    "weak": {
+      "mutations": 10,
+      "killed": 0,
+      "survived": 10,
+      "survived_ids": [
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05",
+        "D06",
+        "D07",
+        "D08",
+        "D09",
+        "D10"
+      ],
+      "kill_rate_pct": 0.0,
+      "rating": "Decorative",
+      "findings": 10,
+      "false_positives": 0,
+      "baseline_failures_fp_proxy": 0,
+      "pack": "pack-weak.json",
+      "pack_validate_exit": 0,
+      "mutation_runner_exit": 0
+    },
+    "strong": {
+      "mutations": 10,
+      "killed": 10,
+      "survived": 0,
+      "survived_ids": [],
+      "kill_rate_pct": 100.0,
+      "rating": "Strong",
+      "findings": 0,
+      "false_positives": 0,
+      "baseline_failures_fp_proxy": 0,
+      "pack": "pack-strong.json",
+      "pack_validate_exit": 0,
+      "mutation_runner_exit": 0
+    }
+  },
+  "grade_gap": 3,
+  "defects_reported": 10,
+  "checks": {
+    "grade_gap_at_least_2": true,
+    "defects_reported_at_least_8": true,
+    "false_positives_within_1_each": true,
+    "packs_validate": true
+  },
+  "all_thresholds_met": true
+}

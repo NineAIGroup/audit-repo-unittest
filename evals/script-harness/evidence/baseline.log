@@ -1,0 +1,10 @@
+PASS: B1 slugify joins with dash
+PASS: B1 slugify collapses spaces
+PASS: B2 slugify trailing punctuation
+PASS: B3 clamp above hi
+PASS: B3 clamp below lo
+PASS: B3 clamp inside
+PASS: B4 parse_port ok
+PASS: B4 parse_port rejects >65535
+PASS: B5 initials
+checks: 9 passed, 0 failed

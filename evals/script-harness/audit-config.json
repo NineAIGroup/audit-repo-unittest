@@ -1,0 +1,58 @@
+{
+  "_comment": "A3b (NIN-887) generic-adapter config: the ONLY adaptation for this no-framework harness. run_proof.py fills sandbox/log_dir and feeds this to scripts/mutation_runner.py unchanged. The harness speaks only PASS/FAIL lines + exit code.",
+  "command": [
+    "python3",
+    "run_checks.py"
+  ],
+  "timeout_seconds": 60,
+  "mutations": [
+    {
+      "id": "M1",
+      "behaviour": "B1 slugify joins with '-'",
+      "file": "app.py",
+      "mutation": "join with '_' instead",
+      "old": "return \"-\".join(cleaned.split())",
+      "new": "return \"_\".join(cleaned.split())"
+    },
+    {
+      "id": "M2",
+      "behaviour": "B2 slugify strips internal punctuation",
+      "file": "app.py",
+      "mutation": "internal commas kept in slug",
+      "old": "r\"[^a-z0-9 ]\"",
+      "new": "r\"[^a-z0-9 ,]\""
+    },
+    {
+      "id": "M3",
+      "behaviour": "B3 clamp upper bound",
+      "file": "app.py",
+      "mutation": "clamp ignores hi bound",
+      "old": "return max(lo, min(hi, value))",
+      "new": "return max(lo, value)"
+    },
+    {
+      "id": "M4",
+      "behaviour": "B4 parse_port upper bound 65535",
+      "file": "app.py",
+      "mutation": "port bound raised to 99999",
+      "old": "port > 65535",
+      "new": "port > 99999"
+    },
+    {
+      "id": "M5",
+      "behaviour": "B5 initials uppercased",
+      "file": "app.py",
+      "mutation": "initials lowercased",
+      "old": "part[0].upper()",
+      "new": "part[0].lower()"
+    },
+    {
+      "id": "M6",
+      "behaviour": "B1 slugify lowercases",
+      "file": "app.py",
+      "mutation": "slugify does not lowercase",
+      "old": "text.lower()",
+      "new": "text"
+    }
+  ]
+}

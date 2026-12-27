@@ -8,6 +8,7 @@
 | Python / runtime | TODO used; TODO target |
 | Verdict | TODO headline label (app-only: TODO) |
 | Score | TODO / 100 provisional index; suite quality TODO / 100; gate readiness TODO READY/NOT_READY |
+| Proof level | TODO L0 / L1 / L2 (L0 = no external anchor, internal consistency only; L1 = bundle hash anchored outside the pack, receipt in json/anchor-receipt.json; L2 = trusted timestamp + signatures, design only) |
 
 > [!IMPORTANT]
 > Conclusion: TODO verdict in one sentence, headline numbers, and the gate-readiness reason. The numeric score is a provisional index, not a gate basis; the verdict label is primary.

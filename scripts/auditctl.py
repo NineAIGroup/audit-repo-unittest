@@ -256,12 +256,49 @@ def cmd_preflight(args):
     return 0 if ok else 1
 
 
+STATE_COMMANDS = ("init", "status", "resume", "begin",
+                  "complete", "fail")
+# Phase commands owned by the state machine (A4b).  ``pack``
+# keeps its report_pack pass-through below; ``discover`` and
+# ``adapter`` delegate to their modules when those are present
+# (A10/A5a, merged after A4b) and otherwise report
+# not_implemented honestly instead of pretending to run.
+STATE_PHASES = ("discover", "inventory", "baseline", "coverage",
+                "mutate", "checkpoint", "score", "validate",
+                "diff", "anchor")
+
+
+def _delegate(module_name, argv):
+    """Run an optional sibling module, or report not_implemented."""
+    try:
+        module = __import__(module_name)
+    except ImportError:
+        print(f"not_implemented: {module_name} is not present "
+              "in this checkout yet", file=sys.stderr)
+        return 3
+    return module.main(argv)
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] == "gate":
         return checkpoint_gate.main(argv[1:])
     if argv and argv[0] == "pack":
         return report_pack.main(argv[1:])
+    if argv and argv[0] in STATE_COMMANDS:
+        import audit_state
+        return audit_state.main(argv)
+    if argv and argv[0] == "discover":
+        return _delegate("audit_discover", argv[1:])
+    if argv and argv[0] == "adapter":
+        return _delegate("audit_adapter", argv[1:])
+    if argv and argv[0] in STATE_PHASES:
+        # A bare phase name runs through the state machine,
+        # which records the attempt and reports
+        # not_implemented until an adapter drives the phase
+        # with begin/complete.
+        import audit_state
+        return audit_state.main(["run", argv[0]] + argv[1:])
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("preflight",

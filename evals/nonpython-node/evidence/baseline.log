@@ -1,0 +1,15 @@
+✔ B1 subtotal sums price*qty (1.918928ms)
+✔ B2 SAVE10 gives 10% off (0.319209ms)
+✔ B3 unknown or missing code gives no discount (0.323044ms)
+✔ B4 shipping fee below threshold, free at/above 100 (0.285478ms)
+✔ B5 empty cart shipping is 0 (0.334051ms)
+✔ B6 tax is 8% rounded to cents (0.265909ms)
+✔ total combines discount, shipping and tax (0.308082ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 303.437584

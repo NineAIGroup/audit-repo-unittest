@@ -4,6 +4,7 @@ Date: <date>. Target: <repo copy at commit>. Method: AGENT.md playbook with embe
 
 Pointer: full audits write the split unittest-audit-report structure (README.md + mds/ + json/raw.json + json/audit-summary.json) instead of this single file. See report-deliverable-design.md at the repo root and scaffold with scripts/report_pack.py. This template remains for short single-file reports; legacy json/report.json deliverables still validate.
 Delivery format: <language, point form or prose, simple wording or full, indicative score on request or not>.
+Proof level: <L0 / L1 / L2>. L0 = no external anchor, this report only proves internal consistency. L1 = bundle hash anchored outside the pack (receipt: json/anchor-receipt.json). L2 = trusted timestamp + author/reviewer signatures (design only, not yet implemented).
 
 Delivery checklist, all six required before handback: verdict first, key numbers, top gaps, top suggestions, limits, confirmation the original repo stayed unmodified.
 

@@ -1,0 +1,14 @@
+version: 1
+working_dir: .
+timeout: 60
+env_allowlist: [PATH, LANG]
+setup:
+  command: [sh, -c, "echo setup-ok"]
+list_tests:
+  command: [cat, tests.txt]
+test:
+  command: [sh, run.sh]
+counts:
+  format: tap
+  source: stdout
+artifacts: [results.tap]
