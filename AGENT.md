@@ -283,8 +283,20 @@ No spec does not mean no audit. It means lower confidence, stated plainly.
 
 ### Making the sandbox copy (concrete recipe)
 
-Work in an experiment folder outside the repo, for example
-`audit-work/` with `sandbox/`, `logs/`, `fake-home/`, `tmp/` inside it.
+Work in an experiment folder outside the repo. By default put it
+under the system temp folder in a subfolder named by a stable hash
+of the audited project's canonical path, so concurrent audits of
+different projects do not collide in one fixed `audit-work/`:
+
+    AUDIT_WORK="$(python3 scripts/temp_sandbox.py <original> --mkdir)/audit-work"
+    mkdir -p "$AUDIT_WORK"/{sandbox,logs,fake-home,tmp,evidence}
+
+(`scripts/temp_sandbox.py` prints `<temp>/v1-<project-path-hash>`;
+the same project always gets the same folder, a different project
+a different one. An experiment folder you choose explicitly is
+used as given — the hash only applies to the default. Below,
+`audit-work/` means `"$AUDIT_WORK"/`.) It holds `sandbox/`,
+`logs/`, `fake-home/`, `tmp/` inside it.
 
 1. Hash manifest of the original first, so "unchanged" is provable later.
    Exclude version-control internals, dependency folders and build output,
@@ -292,8 +304,8 @@ Work in an experiment folder outside the repo, for example
 
        cd <original>
        find . -type f -not -path './.git/*' -not -path './node_modules/*' \
-         -not -path './dist/*' | sort | xargs sha256sum > ../audit-work/evidence/original-manifest-before.txt
-       wc -l ../audit-work/evidence/original-manifest-before.txt
+         -not -path './dist/*' | sort | xargs sha256sum > "$AUDIT_WORK/evidence/original-manifest-before.txt"
+       wc -l "$AUDIT_WORK/evidence/original-manifest-before.txt"
 
    If the repo has other large or generated folders, add exclusions and
    write them down. These are Unix tools (`find`, `sha256sum`); on
@@ -303,7 +315,7 @@ Work in an experiment folder outside the repo, for example
    means different exclusions or a different snapshot; the manifest file
    list is the evidence, not the count alone.
 2. Copy. Prefer a plain file copy so uncommitted state is what you audit:
-   `cp -a <original>/. audit-work/sandbox/` then delete `.git` inside the
+   `cp -a <original>/. "$AUDIT_WORK/sandbox/"` then delete `.git` inside the
    copy so no command can commit or push from it. If the repo is huge,
    copy without dependency and build folders and reinstall dependencies
    inside the copy from the lockfile only (`npm ci`, `pip install -r

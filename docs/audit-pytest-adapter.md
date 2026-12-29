@@ -9,8 +9,9 @@ scripts/auditctl.py pytest-adapter list     --config evals/sample/audit.yaml
 scripts/auditctl.py pytest-adapter baseline --config evals/sample/audit.yaml
 scripts/auditctl.py pytest-adapter coverage --config evals/sample/audit.yaml
 scripts/auditctl.py pytest-adapter mutate   --config evals/sample/audit.yaml
-scripts/auditctl.py pytest-adapter pack     --config evals/sample/audit.yaml --out /tmp/pack
-scripts/auditctl.py pytest-adapter validate /tmp/pack
+PACK="$(python3 scripts/temp_sandbox.py evals/sample --mkdir)/pack"
+scripts/auditctl.py pytest-adapter pack     --config evals/sample/audit.yaml --out "$PACK"
+scripts/auditctl.py pytest-adapter validate "$PACK"
 ```
 
 - **Inventory** is AST-based (`test_*` functions and methods);

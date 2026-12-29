@@ -37,8 +37,9 @@ rejected so a typo cannot silently disable a check.
 ```bash
 scripts/auditctl.py adapter inventory --config evals/script-harness/audit.yaml
 scripts/auditctl.py adapter baseline  --config evals/script-harness/audit.yaml
-scripts/auditctl.py adapter pack      --config evals/script-harness/audit.yaml --out /tmp/pack
-scripts/auditctl.py adapter validate  /tmp/pack
+PACK="$(python3 scripts/temp_sandbox.py evals/script-harness --mkdir)/pack"
+scripts/auditctl.py adapter pack      --config evals/script-harness/audit.yaml --out "$PACK"
+scripts/auditctl.py adapter validate  "$PACK"
 # after A4b merges, also: scripts/auditctl.py adapter <same args>
 ```
 

@@ -12,7 +12,10 @@ sandbox and writes logs under log_dir (which may be outside the sandbox).
 It does not isolate the test command: that is an arbitrary argv from the
 config and can touch anything the user can. Isolation comes from the
 sandbox copy, the env you set, and inspecting what the tests do, not
-from this runner.
+from this runner. Without a configured ``log_dir``, logs default to
+``<sandbox parent>/<sandbox-path-key>/mutation-logs`` (see
+scripts/temp_sandbox.py) so concurrent audits whose sandboxes share
+a parent folder do not collide in one fixed ``mutation-logs``.
 
 Verdicts:
   SURVIVED     test command exited 0 with the behaviour broken
@@ -47,6 +50,9 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from temp_sandbox import project_path_key
+
 FAIL_MARKERS = re.compile(
     r"(^\s*[×✗]\s)|(\bFAIL\b)|(\bFAILED\b)|(\bfailing\b)|"
     r"(\bAssertionError\b)|(\btests? failed\b)|(\bfailures?[:=]\s*[1-9])",
@@ -54,6 +60,22 @@ FAIL_MARKERS = re.compile(
 )
 SECRET_HINTS = ("KEY", "TOKEN", "SECRET", "PASSWORD", "PASSWD", "AUTH",
                 "CREDENTIAL", "SESSION", "COOKIE")
+
+
+def resolve_log_dir(cfg, sandbox):
+    """Explicit ``log_dir`` is used exactly as configured.
+
+    Without one, the default is
+    ``<sandbox parent>/<sandbox-path-key>/mutation-logs`` so two
+    sandboxes sharing a parent folder (e.g. both under one temp
+    root) no longer write into the same fixed ``mutation-logs``
+    folder when audited concurrently (NIN-922).
+    """
+    explicit = cfg.get("log_dir")
+    if explicit:
+        return Path(explicit)
+    sandbox = Path(sandbox)
+    return sandbox.parent / project_path_key(sandbox) / "mutation-logs"
 
 
 def build_env(cfg, fresh_pycache_prefix=None):
@@ -167,7 +189,7 @@ def main() -> int:
     if not sandbox.is_dir():
         print(f"sandbox not found: {sandbox}", file=sys.stderr)
         return 2
-    log_dir = Path(cfg.get("log_dir", sandbox.parent / "mutation-logs"))
+    log_dir = resolve_log_dir(cfg, sandbox)
     log_dir.mkdir(parents=True, exist_ok=True)
     fresh_pycache_prefix = tempfile.mkdtemp(prefix="mutation-pycache-")
     warnings_path = log_dir / "warnings.txt"
