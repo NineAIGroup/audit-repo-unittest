@@ -565,6 +565,74 @@ means not probed: an entry point with no falsy-matrix rows, or a lookup/index/fa
 with no empty-collection rows, is an unprobed boundary and must be
 reported as such, not assumed covered by a neighbouring probe.
 
+#### Edge-input probe checklist: edge-input-v1
+
+The falsy matrix and empty-collection cases above say what shapes to
+probe; this checklist is the per-item coverage declaration that stops
+an item being skipped because nobody thought of it. It does not
+replace probe rows and it is not a second table of evidence: the
+checklist declares, item by item, that a probe happened (or why the
+item does not apply), and the boundary-probe rows in the behaviour
+inventory are the evidence behind that declaration. A checklist item
+marked probed with no corresponding row is an unsupported claim.
+
+For every item below, record exactly one of:
+
+- `probed` — the input was actually fed to a main entry point (or
+  the lookup/index/fallback the item names), with an evidence
+  pointer to the probe row(s) recording trigger, contract source
+  and observed outcome; or
+- `not_applicable` — with a reason tied to the target's actual
+  shape (for example: no mapping lookup exists, so an empty-map
+  lookup cannot occur). "Not thought about", "looked fine" and
+  "covered by a neighbouring probe" are not reasons.
+
+Items (`edge-input-v1`; the item ids are stable within the version):
+
+1. `falsy_null` — null/None fed to each main entry point.
+2. `falsy_false` — false fed to each main entry point.
+3. `falsy_zero` — numeric zero fed to each main entry point.
+4. `falsy_empty_string` — empty string fed to each main entry point.
+5. `falsy_empty_list` — empty list/array fed to each main entry point.
+6. `falsy_empty_object` — empty object/mapping fed to each main
+   entry point.
+7. `empty_collection_lookup` — lookup/selection in an empty
+   collection.
+8. `empty_map_lookup` — lookup in an empty mapping.
+9. `empty_string_key_lookup` — lookup by an empty-string key.
+10. `type_confusion_bool_int` — boolean where a number is expected
+    and number where a boolean is expected (in languages where a
+    boolean is a number subtype, probe both directions explicitly).
+11. `type_confusion_string_number` — numeric string where a number
+    is expected and number where a string is expected.
+12. `type_confusion_object_array` — object/mapping where an
+    array/list is expected and array/list where an object/mapping
+    is expected.
+13. `missing_field_vs_null_field` — field absent and field present
+    with a null value, probed separately; they are different inputs
+    and coercion code often treats them differently.
+14. `boundary_min` — smallest accepted value, and one step below it.
+15. `boundary_max` — largest accepted value, and one step above it.
+16. `boundary_off_by_one` — values either side of every length,
+    count, index or threshold boundary the code compares against.
+
+Feed each falsy value to the main entry points individually; a
+single "bad input" probe that mixes several falsy shapes proves
+none of them, because default/coercion logic treats null, false,
+zero and empty containers differently. Where an entry point cannot
+receive a shape at all (the type system or parser rejects it before
+the code under audit runs), that is `not_applicable` with that
+reason, recorded — not silently omitted.
+
+The blind-rerun record carries this checklist as
+`edge_input_checklist` (version plus one entry per item); the
+harness checks the declaration is complete and coherent (probed
+items carry an evidence pointer only, `not_applicable` items a
+reason only; an attestation claiming entries were checked must
+probe at least one item, and one claiming none were checked may
+probe none), never that a probe was honest — honesty is the
+reviewer's check against the probe rows, like blindness itself.
+
 ### Rubric: qualified and unqualified tests
 
 A qualified test:
